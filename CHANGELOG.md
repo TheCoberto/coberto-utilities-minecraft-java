@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.17.2
+- Fixed: Bedrock players could still lose a block by trying to place it in a WorldGuard region they can't build in (like spawn), and a shulker box lost that way took its contents with it. The plugin now refuses the placement before it starts (WorldGuard regions, using the WorldGuard API when it's installed), so the server never takes the item out of the hand. Opening chests and pressing buttons in those regions still works.
+- The refund for other refused placements (GriefPrevention claims and the rest) now counts the whole inventory and checks again 1, 5 and 20 ticks later, giving back anything that went missing, and logs each refund in the console. Dropping an item, opening a container, crafting, placing a block, dying or leaving stops the checks, so nothing is duplicated.
+
 ## Paper 1.17.1
 - Fixed: Face Moon couldn't load the Bedrock pack from GitHub (Geyser refuses `.mcpack` links served as `application/octet-stream`). `bedrock_pack_url` can now be a file in the plugin folder, and defaults to `FaceMoonPack.mcpack` there.
 
