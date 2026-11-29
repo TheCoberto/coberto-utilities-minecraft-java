@@ -3,6 +3,7 @@
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
 ## Paper 1.25.0
+- **Compass Menu: 3 new buttons** after Home: Teleport to a Player (`/tpamenu`) and Bring a Player (`/tpamenu here`), player-head pickers with Accept / Deny for requests (Skript tpa_menu.sk), and My Graves (`/graves`, the Graves plugin's list).
 - **`/namehome`** (Set Home Here): saves a home where you stand under a name you type: a form with a text box on Bedrock, the next chat message on Java (hidden from chat; `cancel` to stop, 60 seconds). Runs Essentials `/sethome <name>` as the player, so the home limit still applies. Names are cleaned to letters, numbers, `_` and `-` (16 max). `/namehome <name>` works too.
 
 ## Paper 1.24.2

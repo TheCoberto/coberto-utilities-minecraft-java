@@ -43,9 +43,26 @@ bedrock_menu:
       item: ENDER_PEARL
     - text: Home
       command: homemenu
-      description: Pick one of your homes to teleport to
+      description: Pick one of your homes to teleport to, or set a new one
       image: textures/items/door_wood
       item: OAK_DOOR
+    - text: Teleport to a Player
+      command: tpamenu
+      description:
+        - Pick an online player and ask to teleport to them
+        - Accept or deny requests you got, too
+      image: textures/items/ender_pearl
+      item: ENDER_PEARL
+    - text: Bring a Player
+      command: tpamenu here
+      description: Pick an online player and ask them to come to you
+      image: textures/items/lead
+      item: LEAD
+    - text: My Graves
+      command: graves
+      description: Your graves, where you died, and how long they last
+      image: textures/items/bone
+      item: BONE
     - text: My Claims
       command: claimslist
       description: Your land claims and how many claim blocks you have left
