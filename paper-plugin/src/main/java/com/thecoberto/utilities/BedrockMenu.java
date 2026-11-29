@@ -101,7 +101,12 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 		skipWorlds.clear();
 		menus.put("main", readMenu(section, "Server Menu"));
 		if (section != null) section.getStringList("skip_worlds").forEach(skipWorlds::add);
-		ConfigurationSection others = plugin.getConfig().getConfigurationSection("menus");
+		// Not in the server's config.yml: use the jar's. (getConfigurationSection on a missing path
+		// makes a new empty section instead of returning the default one, so read the defaults.)
+		ConfigurationSection others = plugin.getConfig().isConfigurationSection("menus")
+				? plugin.getConfig().getConfigurationSection("menus")
+				: plugin.getConfig().getDefaults() == null ? null
+				: plugin.getConfig().getDefaults().getConfigurationSection("menus");
 		if (others != null) {
 			for (String id : others.getKeys(false)) {
 				menus.put(id.toLowerCase(Locale.ROOT), readMenu(others.getConfigurationSection(id), id));

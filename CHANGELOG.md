@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.24.1
+- Fixed: `/servermenu game` said "There's no menu called game" (the minigames Game Menu compass). Menus that are only in the jar's config.yml (not the server's) were read as empty.
+
 ## Paper 1.24.0
 - **Named menus:** `/servermenu [menu] [game]` opens the Compass Menu or a menu from the new `menus` section of config.yml (same buttons; `{game}` and `{Game}` are filled in, and buttons that need a game are hidden without one). Ships with `game` and `arcade`, for the minigames Game Menu compass (Skript game_compass.sk).
 - `bedrock_menu.skip_worlds` (minigames): a compass there doesn't open the Compass Menu.
