@@ -97,6 +97,9 @@ commands:
     description: The Discord Leaderboard (top players in money, kills, claims, playtime...)
     usage: /leaderboard [status|refresh|repost|reload|webhook <url>]
     permission: cobertoutilities.admin
+  namehome:
+    description: Save a home where you stand, under a name you type (a form on Bedrock, chat on Java)
+    usage: /namehome [name]
   servermenu:
     description: Open the Compass Menu without a compass
     usage: /servermenu [menu] [game]

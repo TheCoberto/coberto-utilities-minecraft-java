@@ -53,6 +53,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		new MenuSortGuard(this);
 		new Lumberjack(this);
 		new BedrockMenu(this); // the compass menu: a form on Bedrock (needs Floodgate), a chest menu on Java
+		if (getServer().getPluginManager().isPluginEnabled("Essentials")) new NameHome(this); // /namehome: Set Home Here, with a typed name
 		clanArchive = new ClanArchive(this); // a copy of every clan, so deleted ones can be restored
 		new KingdomBoard(this, clanArchive); // factions and clans on Discord, through a webhook
 		new Spending(this); // who pays for drinks and songs, and how much (Market Board feed + /spending)

@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.25.0
+- **`/namehome`** (Set Home Here): saves a home where you stand under a name you type: a form with a text box on Bedrock, the next chat message on Java (hidden from chat; `cancel` to stop, 60 seconds). Runs Essentials `/sethome <name>` as the player, so the home limit still applies. Names are cleaned to letters, numbers, `_` and `-` (16 max). `/namehome <name>` works too.
+
 ## Paper 1.24.2
 - Fixed (for real): the Game Menu compass's "There's no menu called game/arcade". 1.24.1 still read the menus through isConfigurationSection, which sees the jar's default and then hands back a new empty section. The menus are now read straight from the jar's defaults and the server's config.yml (which wins), and the console lists them on start ("Menus: main, game, arcade").
 - **Black Market:** Shady Pete's chunk stays loaded while he's out (plugin chunk ticket, released when he leaves). Spawned with nobody nearby, he wasn't live until a player came by, and the console wrongly said "Another plugin stopped Shady Pete from spawning" (WorldGuard's mob-spawning deny was already overridden for him). He also vanishes properly at dawn now even if nobody is near his spot.
