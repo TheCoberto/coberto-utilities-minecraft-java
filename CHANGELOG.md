@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.24.2
+- **Black Market:** Shady Pete's chunk stays loaded while he's out (plugin chunk ticket, released when he leaves). Spawned with nobody nearby, he wasn't live until a player came by, and the console wrongly said "Another plugin stopped Shady Pete from spawning" (WorldGuard's mob-spawning deny was already overridden for him). He also vanishes properly at dawn now even if nobody is near his spot.
+
 ## Paper 1.24.1
 - Fixed: `/servermenu game` said "There's no menu called game" (the minigames Game Menu compass). Menus that are only in the jar's config.yml (not the server's) were read as empty.
 

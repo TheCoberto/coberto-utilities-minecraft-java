@@ -192,6 +192,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			if (p.getOpenInventory().getTopInventory().getHolder() instanceof Shop) p.closeInventory();
 		}
+		releaseChunk();
 		open = false;
 		lastSpot = spot;
 		npc = null;
@@ -216,6 +217,14 @@ public final class BlackMarket implements Listener, TabExecutor {
 
 	// ---- the dealer ----
 
+	/** The chunk kept loaded for the dealer (null when he's away). */
+	private org.bukkit.Chunk ticketChunk;
+
+	private void releaseChunk() {
+		if (ticketChunk != null) ticketChunk.removePluginChunkTicket(plugin);
+		ticketChunk = null;
+	}
+
 	private Entity dealer() {
 		return npc == null ? null : Bukkit.getEntity(npc);
 	}
@@ -234,6 +243,11 @@ public final class BlackMarket implements Listener, TabExecutor {
 			plugin.getLogger().warning("Black Market spot " + spot + " is missing or its world isn't loaded.");
 			return;
 		}
+		// Keep his chunk loaded while he's out. Spawned into an unloaded chunk (nobody near), he wasn't
+		// live until a player came by, and the check below wrongly blamed another plugin.
+		releaseChunk();
+		ticketChunk = at.getChunk();
+		ticketChunk.addPluginChunkTicket(plugin);
 		WanderingTrader trader = at.getWorld().spawn(at, WanderingTrader.class, t -> {
 			t.setAI(false);
 			t.setInvulnerable(true);
