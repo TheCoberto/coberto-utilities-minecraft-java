@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.19.0
+- **Face Moon watch link:** while TheCoberto has the BlueMap web map open through their watch link, the face moon comes out in game at night (with a "being watched" message), and goes away a minute after the map closes. Staff get the link with `/facemoon watchlink`. It reads BlueMap's webserver log for the link's key (`watch_key`, `watch_log`, `watch_announce` in face-moon.yml).
+
 ## Paper 1.18.0
 - **Music Selector: 70 more songs.** Every music track in the game without a disc can now be queued: menu, overworld, biome, creative, water, swamp, Nether and End music (Sweden, Aria Math, Subwoofer Lullaby, Wet Hands and the rest). They play through the server resource pack (1.3.0+), which gives each its own sound; players without the pack hear nothing for them, and the menu says so.
 - The song menu has pages (Previous / Next) now that there are more than 27 songs.
