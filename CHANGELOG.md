@@ -3,7 +3,7 @@
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
 ## Paper 1.18.0
-- **Music Selector: 70 more songs.** Every music track in the game without a disc can now be queued: menu, overworld, biome, creative, water, swamp, Nether and End music (Sweden, Aria Math, Subwoofer Lullaby, Pigstep's neighbours and the rest). They play through the server resource pack (1.3.0+), which gives each its own sound; players without the pack hear nothing for them, and the menu says so.
+- **Music Selector: 70 more songs.** Every music track in the game without a disc can now be queued: menu, overworld, biome, creative, water, swamp, Nether and End music (Sweden, Aria Math, Subwoofer Lullaby, Wet Hands and the rest). They play through the server resource pack (1.3.0+), which gives each its own sound; players without the pack hear nothing for them, and the menu says so.
 - The song menu has pages (Previous / Next) now that there are more than 27 songs.
 - Songs added in an update start out allowed and in the autoplay playlist, so staff don't have to turn each one on. Songs staff turned off stay off.
 
