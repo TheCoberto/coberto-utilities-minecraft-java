@@ -46,20 +46,24 @@ import java.util.function.Consumer;
  * {@code /spending [today|player <name>]} shows it (cobertoutilities.admin). Main thread only.
  */
 public final class Spending implements TabExecutor, Listener {
-	public static final String DRINKS = "drinks", MUSIC = "music", OTHER = "other";
+	public static final String DRINKS = "drinks", MUSIC = "music", SLOTS = "slots", OTHER = "other";
 
-	/** One purchase. place may be null (no named area). */
-	public record Purchase(String player, String kind, String item, String place, double price) {
+	/** One purchase. place may be null (no named area). won: money paid back (slots), else 0. */
+	public record Purchase(String player, String kind, String item, String place, double price, double won) {
+		public Purchase(String player, String kind, String item, String place, double price) {
+			this(player, kind, item, place, price, 0);
+		}
 	}
 
-	/** A count of purchases and the money they brought in. */
+	/** A count of purchases, the money they brought in, and any paid back (slot winnings). */
 	static final class Tally {
 		long count;
-		double money;
+		double money, won;
 
-		void add(double price) {
+		void add(Purchase p) {
 			count++;
-			money += price;
+			money += p.price();
+			won += p.won();
 		}
 	}
 
@@ -70,11 +74,11 @@ public final class Spending implements TabExecutor, Listener {
 				places = new HashMap<>();
 
 		void add(Purchase p) {
-			total.add(p.price());
-			kinds.computeIfAbsent(p.kind(), k -> new Tally()).add(p.price());
-			players.computeIfAbsent(p.player(), k -> new Tally()).add(p.price());
-			items.computeIfAbsent(label(p.kind()) + " " + p.item(), k -> new Tally()).add(p.price());
-			places.computeIfAbsent(p.place() == null ? "Unnamed spot" : p.place(), k -> new Tally()).add(p.price());
+			total.add(p);
+			kinds.computeIfAbsent(p.kind(), k -> new Tally()).add(p);
+			players.computeIfAbsent(p.player(), k -> new Tally()).add(p);
+			items.computeIfAbsent(label(p.kind()) + " " + p.item(), k -> new Tally()).add(p);
+			places.computeIfAbsent(p.place() == null ? "Unnamed spot" : p.place(), k -> new Tally()).add(p);
 		}
 
 		Tally kind(String kind) {
@@ -84,6 +88,7 @@ public final class Spending implements TabExecutor, Listener {
 		void save(ConfigurationSection to) {
 			to.set("count", total.count);
 			to.set("money", total.money);
+			to.set("won", total.won);
 			// Lists, not sections: Bedrock names start with "." which YAML paths can't hold.
 			to.set("kinds", write(kinds));
 			to.set("players", write(players));
@@ -95,6 +100,7 @@ public final class Spending implements TabExecutor, Listener {
 			if (from == null) return;
 			total.count = from.getLong("count");
 			total.money = from.getDouble("money");
+			total.won = from.getDouble("won");
 			read(from.getStringList("kinds"), kinds);
 			read(from.getStringList("players"), players);
 			read(from.getStringList("items"), items);
@@ -110,6 +116,7 @@ public final class Spending implements TabExecutor, Listener {
 	private Ledger today = new Ledger();
 	private String day = LocalDate.now().toString();
 	private final List<Consumer<Purchase>> listeners = new ArrayList<>();
+	private boolean dirty;
 
 	public Spending(JavaPlugin plugin) {
 		this.plugin = plugin;
@@ -124,6 +131,16 @@ public final class Spending implements TabExecutor, Listener {
 		plugin.getCommand("spending").setTabCompleter(this);
 		plugin.getCommand("spendlog").setExecutor(this);
 		hookBeverages();
+		hookSlots();
+		// Slots can spin many times a minute: save at most every 30 seconds (and on shutdown).
+		Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+			if (dirty) save();
+		}, 600L, 600L);
+	}
+
+	/** On shutdown. */
+	public static void saveNow() {
+		if (instance != null && instance.dirty) instance.save();
 	}
 
 	/** Null until the plugin has started. */
@@ -152,7 +169,7 @@ public final class Spending implements TabExecutor, Listener {
 		roll();
 		allTime.add(p);
 		today.add(p);
-		save();
+		dirty = true;
 		for (Consumer<Purchase> l : listeners) {
 			try {
 				l.accept(p);
@@ -176,6 +193,7 @@ public final class Spending implements TabExecutor, Listener {
 	}
 
 	private void save() {
+		dirty = false;
 		YamlConfiguration y = new YamlConfiguration();
 		allTime.save(y.createSection("all-time"));
 		ConfigurationSection t = y.createSection("today");
@@ -205,6 +223,7 @@ public final class Spending implements TabExecutor, Listener {
 	static String label(String kind) {
 		return switch (kind) {
 			case DRINKS -> "🍺";
+			case SLOTS -> "🎰";
 			case MUSIC -> "🎵";
 			default -> "🪙";
 		};
@@ -240,6 +259,44 @@ public final class Spending implements TabExecutor, Listener {
 			plugin.getLogger().info("Spending: Beverages is older than 1.3.0, so its machines aren't tracked.");
 		} catch (ReflectiveOperationException | ClassCastException e) {
 			plugin.getLogger().warning("Spending: couldn't hook Beverages: " + e);
+		}
+	}
+
+	/**
+	 * Mystical Slots' SlotSpinEvent (SlotMachine 1.7.0+), by name like Beverages. The item is the
+	 * outcome (Loss, Pair, Three of a kind, JACKPOT), so best sellers show how spins went.
+	 */
+	private void hookSlots() {
+		Plugin slots = Bukkit.getPluginManager().getPlugin("SlotMachine");
+		if (slots == null || !slots.isEnabled()) return;
+		try {
+			Class<? extends Event> type = Class.forName("com.thecoberto.slotmachine.SlotSpinEvent", true,
+					slots.getClass().getClassLoader()).asSubclass(Event.class);
+			Method player = type.getMethod("getPlayer"), location = type.getMethod("getLocation"),
+					bet = type.getMethod("getBet"), won = type.getMethod("getWon"), outcome = type.getMethod("getOutcome");
+			Bukkit.getPluginManager().registerEvent(type, this, EventPriority.MONITOR, (listener, event) -> {
+				if (!type.isInstance(event) || instance == null) return;
+				try {
+					double paid = ((Number) bet.invoke(event)).doubleValue();
+					if (paid <= 0) return;
+					String result = switch (String.valueOf(outcome.invoke(event))) {
+						case "JACKPOT" -> "JACKPOT";
+						case "TRIPLE" -> "Three of a kind";
+						case "PAIR" -> "Pair";
+						default -> "Loss";
+					};
+					Player p = (Player) player.invoke(event);
+					add(new Purchase(p.getName(), SLOTS, result, placeOf((Location) location.invoke(event)), paid,
+							((Number) won.invoke(event)).doubleValue()));
+				} catch (ReflectiveOperationException e) {
+					plugin.getLogger().warning("Spending: couldn't read a slots spin: " + e);
+				}
+			}, plugin);
+			plugin.getLogger().info("Spending: tracking Mystical Slots spins.");
+		} catch (ClassNotFoundException e) {
+			plugin.getLogger().info("Spending: SlotMachine is older than 1.7.0, so slots aren't tracked.");
+		} catch (ReflectiveOperationException | ClassCastException e) {
+			plugin.getLogger().warning("Spending: couldn't hook SlotMachine: " + e);
 		}
 	}
 
@@ -288,7 +345,7 @@ public final class Spending implements TabExecutor, Listener {
 		sender.sendMessage(Component.text(title + ": ", NamedTextColor.GOLD)
 				.append(Component.text(Money.format(l.total.money) + " from " + Msg.plural(l.total.count, "purchase"),
 						NamedTextColor.GREEN)));
-		for (String kind : List.of(DRINKS, MUSIC, OTHER)) {
+		for (String kind : List.of(DRINKS, MUSIC, SLOTS, OTHER)) {
 			Tally t = l.kinds.get(kind);
 			if (t != null) line(sender, label(kind) + " " + capital(kind), t);
 		}
@@ -321,7 +378,8 @@ public final class Spending implements TabExecutor, Listener {
 
 	private static void line(CommandSender sender, String name, Tally t) {
 		sender.sendMessage(Component.text(name + " ", NamedTextColor.WHITE)
-				.append(Component.text(Money.format(t.money) + " (" + t.count + "×)", NamedTextColor.GRAY)));
+				.append(Component.text(Money.format(t.money) + " (" + t.count + "×)"
+						+ (t.won > 0 ? ", won back " + Money.format(t.won) : ""), NamedTextColor.GRAY)));
 	}
 
 	static List<Map.Entry<String, Tally>> top(Map<String, Tally> map, int n) {
@@ -352,19 +410,21 @@ public final class Spending implements TabExecutor, Listener {
 
 	private static List<String> write(Map<String, Tally> map) {
 		List<String> out = new ArrayList<>();
-		map.forEach((name, t) -> out.add(t.count + "\t" + t.money + "\t" + name));
+		// count, money, won, name (name last: it may hold anything but a tab)
+		map.forEach((name, t) -> out.add(t.count + "\t" + t.money + "\t" + t.won + "\t" + name));
 		return out;
 	}
 
 	private static void read(List<String> lines, Map<String, Tally> into) {
 		for (String line : lines) {
-			String[] p = line.split("\t", 3);
-			if (p.length < 3) continue;
+			String[] p = line.split("\t", 4);
+			if (p.length < 4) continue;
 			try {
 				Tally t = new Tally();
 				t.count = Long.parseLong(p[0]);
 				t.money = Double.parseDouble(p[1]);
-				into.put(p[2], t);
+				t.won = Double.parseDouble(p[2]);
+				into.put(p[3], t);
 			} catch (NumberFormatException ignored) {
 			}
 		}

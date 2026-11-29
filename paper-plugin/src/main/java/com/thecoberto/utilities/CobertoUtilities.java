@@ -71,6 +71,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 	public void onDisable() {
 		// Utilities stops before SimpleClans (it soft-depends on it), so this is the last look at the clans.
 		if (clanArchive != null) clanArchive.snapshot();
+		Spending.saveNow();
 	}
 
 	/** /utilitiesgive <block> [player] [amount] */

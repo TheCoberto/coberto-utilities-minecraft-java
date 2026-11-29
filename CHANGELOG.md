@@ -6,6 +6,7 @@ Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") ar
 - **Spending tracker** (new `Spending`, saved in spending-data.yml): every paid drink (Beverages machines, through Beverages 1.3.0's `BeveragePurchaseEvent`) and song (Music Selectors) is recorded: who, what, where (the WorldGuard area or selector name) and how much.
 - `/spending [today|player <name>]` (admin): totals all time or today, by drinks and music, top spenders, best sellers and places.
 - `/spendlog <player> <drinks|music|other> <price> <item...>` (admin, for the console): menus record their sales with it, next to their `eco take` (the bartender's Beverage Stand in DeluxeMenus).
+- **Slots** (Mystical Slots SlotMachine 1.7.0's `SlotSpinEvent`): every spin counts in `/spending` (bets and money won back) and the board (spins, bet, paid out). Only jackpots and wins of at least `slots.big-win-times-bet` (10) times the bet go in the Transactions feed. Spending saves every 30 seconds and on shutdown.
 - **Market Board:** a "🧾 Spending today" section (drinks, songs, top spender; `show-spending`), and each drink or song goes in the Transactions feed ("🎵 DrCrobus queued Sweden at VIP Lounge · $500"), repeats merged.
 
 ## Paper 1.22.1

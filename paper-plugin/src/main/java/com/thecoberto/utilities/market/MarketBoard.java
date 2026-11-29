@@ -52,6 +52,8 @@ public final class MarketBoard implements TabExecutor {
 	private final Map<String, FeedLine> feed = new LinkedHashMap<>();
 	/** Drinks and songs waiting for the feed, merged by player + kind + item + place. */
 	private final Map<String, SpendLine> spendFeed = new LinkedHashMap<>();
+	/** Slot jackpots and big wins waiting for the feed, one line each. */
+	private final List<String> bigWins = new ArrayList<>();
 	private int feedCounter;
 
 	private static final class SpendLine {
@@ -141,6 +143,17 @@ public final class MarketBoard implements TabExecutor {
 	/** A drink or song was paid for: into the feed, and the board shows it on its next refresh. */
 	private void onSpend(Spending.Purchase p) {
 		if (!settings.getBoolean("enabled", true) || transactionsThread().isBlank()) return;
+		if (Spending.SLOTS.equals(p.kind())) {
+			// Spins are too many to list: only jackpots and wins of at least big-win-times the bet.
+			double times = settings.getDouble("slots.big-win-times-bet", 10);
+			if (!settings.getBoolean("slots.post-big-wins", true)) return;
+			if (!"JACKPOT".equals(p.item()) && (p.won() <= 0 || p.won() < p.price() * times)) return;
+			bigWins.add("🎰 **" + escape(p.player()) + "** "
+					+ ("JACKPOT".equals(p.item()) ? "hit the **7 7 7 JACKPOT**" : "rolled " + escape(p.item().toLowerCase(Locale.ROOT)))
+					+ (p.place() == null ? "" : " at " + escape(p.place())) + " · won **$" + MONEY.format(p.won()) + "**"
+					+ " on a $" + MONEY.format(p.price()) + " bet");
+			return;
+		}
 		SpendLine line = spendFeed.computeIfAbsent(p.player() + "|" + p.kind() + "|" + p.item() + "|" + p.place(),
 				k -> new SpendLine(p));
 		line.count++;
@@ -149,12 +162,13 @@ public final class MarketBoard implements TabExecutor {
 
 	private void flushFeed() {
 		if (statsChanged) saveStats();
-		if (feed.isEmpty() && spendFeed.isEmpty()) return;
+		if (feed.isEmpty() && spendFeed.isEmpty() && bigWins.isEmpty()) return;
 		String webhookUrl = data.getString("webhook-url", "");
 		String thread = transactionsThread();
 		if (!Webhook.looksValid(webhookUrl) || thread.isBlank()) {
 			feed.clear();
 			spendFeed.clear();
+			bigWins.clear();
 			return;
 		}
 		List<String> lines = new ArrayList<>();
@@ -173,6 +187,8 @@ public final class MarketBoard implements TabExecutor {
 					+ (p.place() == null ? "" : " at " + escape(p.place())) + " · $" + MONEY.format(l.price));
 		}
 		spendFeed.clear();
+		lines.addAll(bigWins);
+		bigWins.clear();
 		String name = webhookName();
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			Webhook webhook = new Webhook(webhookUrl);
@@ -281,11 +297,14 @@ public final class MarketBoard implements TabExecutor {
 			Spending.Ledger day = Spending.get().today();
 			String value;
 			if (day.total.count == 0) {
-				value = "*No drinks or songs bought yet*";
+				value = "*No drinks, songs or spins yet*";
 			} else {
 				Spending.Tally drinks = day.kind(Spending.DRINKS), music = day.kind(Spending.MUSIC);
 				value = "🍺 Drinks · $" + MONEY.format(drinks.money) + " (" + drinks.count + ")\n"
 						+ "🎵 Songs · $" + MONEY.format(music.money) + " (" + music.count + ")";
+				Spending.Tally slots = day.kind(Spending.SLOTS);
+				if (slots.count > 0) value += "\n🎰 Slots · " + Msg.plural(slots.count, "spin") + " · $"
+						+ MONEY.format(slots.money) + " bet · $" + MONEY.format(slots.won) + " paid out";
 				List<Map.Entry<String, Spending.Tally>> topSpender = Spending.top(day.players, 1);
 				if (!topSpender.isEmpty()) value += "\n👑 Top spender: " + escape(topSpender.get(0).getKey())
 						+ " · $" + MONEY.format(topSpender.get(0).getValue().money);
