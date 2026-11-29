@@ -2,6 +2,12 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.23.0
+- **Spending tracker** (new `Spending`, saved in spending-data.yml): every paid drink (Beverages machines, through Beverages 1.3.0's `BeveragePurchaseEvent`) and song (Music Selectors) is recorded: who, what, where (the WorldGuard area or selector name) and how much.
+- `/spending [today|player <name>]` (admin): totals all time or today, by drinks and music, top spenders, best sellers and places.
+- `/spendlog <player> <drinks|music|other> <price> <item...>` (admin, for the console): menus record their sales with it, next to their `eco take` (the bartender's Beverage Stand in DeluxeMenus).
+- **Market Board:** a "🧾 Spending today" section (drinks, songs, top spender; `show-spending`), and each drink or song goes in the Transactions feed ("🎵 DrCrobus queued Sweden at VIP Lounge · $500"), repeats merged.
+
 ## Paper 1.22.1
 - **Market Board: Shop Updates thread.** New `shop-changes.thread-id` in market-board.yml: "New in the Shop" posts (new, removed and repriced items) and `/market announce` go to that thread instead of the channel. Empty keeps the old behaviour. The board and the Transactions feed are unchanged.
 

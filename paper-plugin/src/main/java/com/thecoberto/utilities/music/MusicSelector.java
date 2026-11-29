@@ -1,5 +1,6 @@
 package com.thecoberto.utilities.music;
 
+import com.thecoberto.utilities.market.Spending;
 import com.thecoberto.utilities.Money;
 import com.thecoberto.utilities.Msg;
 import com.thecoberto.utilities.SpecialBlocks;
@@ -236,6 +237,7 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 			return;
 		}
 		cooldowns.put(player.getUniqueId(), System.currentTimeMillis() + cooldown * 1000L);
+		Spending.record(player, Spending.MUSIC, track.name(), areaOf(station.block), cost);
 		save();
 
 		// A song someone paid for interrupts the autoplay loop.

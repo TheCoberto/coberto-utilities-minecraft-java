@@ -3,7 +3,8 @@
 #    top traders, and prices that dynamic pricing has pushed down or up.
 #  - "New in the Shop" posts when items are added, removed or repriced in the shop files
 #    (checked on start and whenever the shop reloads, in-game editor included).
-#  - A feed of every trade in a thread, gathered into one message a minute at most.
+#  - A feed of every trade in a thread, gathered into one message a minute at most. Drinks and
+#    songs players pay for go in it too (🍺, 🎵).
 #
 # Setup:
 #  1. In Discord, make a channel (like #market). Channel settings > Integrations > Webhooks >
@@ -34,6 +35,9 @@ announce-title: "📢 Shop Announcement"
 # How many items (and traders) each "today" list shows.
 top-items: 5
 show-top-traders: true
+# Money paid for drinks (Beverages machines, the Beverage Stand) and songs (Music Selectors) today.
+# Each purchase also goes in the Transactions feed. All-time totals: /spending.
+show-spending: true
 
 # Prices dynamic pricing has moved away from the shop's normal prices.
 show-price-moves: true

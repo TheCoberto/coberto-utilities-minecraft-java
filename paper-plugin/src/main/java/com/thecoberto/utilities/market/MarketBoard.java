@@ -50,7 +50,19 @@ public final class MarketBoard implements TabExecutor {
 	private final List<BukkitTask> tasks = new ArrayList<>();
 	/** Trades waiting for the feed, merged by player + buy/sell + item. */
 	private final Map<String, FeedLine> feed = new LinkedHashMap<>();
+	/** Drinks and songs waiting for the feed, merged by player + kind + item + place. */
+	private final Map<String, SpendLine> spendFeed = new LinkedHashMap<>();
 	private int feedCounter;
+
+	private static final class SpendLine {
+		final Spending.Purchase first;
+		int count;
+		double price;
+
+		SpendLine(Spending.Purchase first) {
+			this.first = first;
+		}
+	}
 	private String lastBoardJson;
 	private boolean statsChanged, sending, catalogCheckQueued;
 	private String lastProblem;
@@ -74,6 +86,7 @@ public final class MarketBoard implements TabExecutor {
 		if (!settingsFile.exists()) plugin.saveResource("market-board.yml", false);
 		load();
 		stats.load(data.getConfigurationSection("today"));
+		if (Spending.get() != null) Spending.get().onPurchase(this::onSpend);
 		plugin.getCommand("market").setExecutor(this);
 		plugin.getCommand("market").setTabCompleter(this);
 		// After the shop plugin has loaded its items
@@ -125,13 +138,23 @@ public final class MarketBoard implements TabExecutor {
 		line.price += trade.price();
 	}
 
+	/** A drink or song was paid for: into the feed, and the board shows it on its next refresh. */
+	private void onSpend(Spending.Purchase p) {
+		if (!settings.getBoolean("enabled", true) || transactionsThread().isBlank()) return;
+		SpendLine line = spendFeed.computeIfAbsent(p.player() + "|" + p.kind() + "|" + p.item() + "|" + p.place(),
+				k -> new SpendLine(p));
+		line.count++;
+		line.price += p.price();
+	}
+
 	private void flushFeed() {
 		if (statsChanged) saveStats();
-		if (feed.isEmpty()) return;
+		if (feed.isEmpty() && spendFeed.isEmpty()) return;
 		String webhookUrl = data.getString("webhook-url", "");
 		String thread = transactionsThread();
 		if (!Webhook.looksValid(webhookUrl) || thread.isBlank()) {
 			feed.clear();
+			spendFeed.clear();
 			return;
 		}
 		List<String> lines = new ArrayList<>();
@@ -142,6 +165,14 @@ public final class MarketBoard implements TabExecutor {
 					+ String.join(", ", parts) + " · $" + MONEY.format(l.price));
 		}
 		feed.clear();
+		for (SpendLine l : spendFeed.values()) {
+			Spending.Purchase p = l.first;
+			String verb = Spending.MUSIC.equals(p.kind()) ? " queued " : " bought ";
+			lines.add(Spending.label(p.kind()) + " **" + escape(p.player()) + "**" + verb
+					+ (l.count > 1 ? l.count + "× " : "") + escape(p.item())
+					+ (p.place() == null ? "" : " at " + escape(p.place())) + " · $" + MONEY.format(l.price));
+		}
+		spendFeed.clear();
 		String name = webhookName();
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			Webhook webhook = new Webhook(webhookUrl);
@@ -244,6 +275,22 @@ public final class MarketBoard implements TabExecutor {
 				rank++;
 			}
 			fields.add(field("🏆 Top traders today", t.isEmpty() ? "*Nobody yet*" : t.toString(), false));
+		}
+
+		if (settings.getBoolean("show-spending", true) && Spending.get() != null) {
+			Spending.Ledger day = Spending.get().today();
+			String value;
+			if (day.total.count == 0) {
+				value = "*No drinks or songs bought yet*";
+			} else {
+				Spending.Tally drinks = day.kind(Spending.DRINKS), music = day.kind(Spending.MUSIC);
+				value = "🍺 Drinks · $" + MONEY.format(drinks.money) + " (" + drinks.count + ")\n"
+						+ "🎵 Songs · $" + MONEY.format(music.money) + " (" + music.count + ")";
+				List<Map.Entry<String, Spending.Tally>> topSpender = Spending.top(day.players, 1);
+				if (!topSpender.isEmpty()) value += "\n👑 Top spender: " + escape(topSpender.get(0).getKey())
+						+ " · $" + MONEY.format(topSpender.get(0).getValue().money);
+			}
+			fields.add(field("🧾 Spending today", value, false));
 		}
 
 		if (settings.getBoolean("show-price-moves", true) && shop != null) {

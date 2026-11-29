@@ -11,11 +11,11 @@ import org.bukkit.Location;
  * there (parents' titles count, so a Market stall reads "Market District"). Only touched when
  * WorldGuard is installed, so the plugin still loads without it.
  */
-final class WorldGuardArea {
+public final class WorldGuardArea {
 	private WorldGuardArea() {
 	}
 
-	static String at(Location location) {
+	public static String at(Location location) {
 		String title = WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery()
 				.queryValue(BukkitAdapter.adapt(location), null, Flags.GREET_TITLE);
 		if (title == null) return null;

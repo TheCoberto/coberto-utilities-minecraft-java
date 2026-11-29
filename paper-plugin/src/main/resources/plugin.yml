@@ -2,7 +2,7 @@ name: CobertoUtilities
 version: '${version}'
 main: com.thecoberto.utilities.CobertoUtilities
 api-version: '1.21'
-softdepend: [GriefPrevention, WorldGuard, Vault, Essentials, floodgate, Geyser-Spigot, LuckPerms, SimpleClans, EconomyShopGUI, EconomyShopGUI-Premium]
+softdepend: [GriefPrevention, WorldGuard, Vault, Essentials, floodgate, Geyser-Spigot, LuckPerms, SimpleClans, EconomyShopGUI, EconomyShopGUI-Premium, Beverages]
 description: Coberto's Utilities for Paper servers. Classes, Activity Rewards, Loot Crates, the Music Selector, the Odd Button, World Cleanup, /unload, Lumberjack, the Bedrock Menu, the Black Market, the Face Moon, the Clan Archive (/clanrestore), and the Kingdom, Market and Leaderboard boards (Discord).
 author: TheCoberto
 commands:
@@ -84,6 +84,14 @@ commands:
   market:
     description: The Discord Market Board (shop board, trade feed, shop news)
     usage: /market [status|refresh|note <text>|announce <text>|repost|reload|webhook <url>]
+    permission: cobertoutilities.admin
+  spending:
+    description: Money paid for drinks and songs - totals, top spenders, best sellers, places
+    usage: /spending [today|player <name>]
+    permission: cobertoutilities.admin
+  spendlog:
+    description: Record a purchase made in a menu (console, next to eco take)
+    usage: /spendlog <player> <drinks|music|other> <price> <item...>
     permission: cobertoutilities.admin
   leaderboard:
     description: The Discord Leaderboard (top players in money, kills, claims, playtime...)

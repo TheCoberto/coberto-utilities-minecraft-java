@@ -6,6 +6,7 @@ import com.thecoberto.utilities.kingdom.ClanArchive;
 import com.thecoberto.utilities.kingdom.KingdomBoard;
 import com.thecoberto.utilities.leaderboard.Leaderboard;
 import com.thecoberto.utilities.market.MarketBoard;
+import com.thecoberto.utilities.market.Spending;
 import com.thecoberto.utilities.music.MusicSelector;
 import com.thecoberto.utilities.prank.PrankButton;
 import net.kyori.adventure.text.Component;
@@ -54,6 +55,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		new BedrockMenu(this); // the compass menu: a form on Bedrock (needs Floodgate), a chest menu on Java
 		clanArchive = new ClanArchive(this); // a copy of every clan, so deleted ones can be restored
 		new KingdomBoard(this, clanArchive); // factions and clans on Discord, through a webhook
+		new Spending(this); // who pays for drinks and songs, and how much (Market Board feed + /spending)
 		new MarketBoard(this); // the shop on Discord: board, trade feed, New in the Shop
 		new Leaderboard(this); // top players on Discord: money, kills, claims, playtime...
 		new BlackMarket(this); // the shady dealer who moves to a new spot every night
