@@ -79,9 +79,12 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 	private final JavaPlugin plugin;
 	private final boolean floodgate;
 	private final Map<UUID, Long> lastOpened = new HashMap<>();
-	private String title;
-	private String content;
-	private List<Button> buttons;
+	/** A menu: the Compass Menu ("main", from bedrock_menu) or one from the menus section. */
+	private record Menu(String title, String content, List<Button> buttons) {}
+
+	private final Map<String, Menu> menus = new HashMap<>();
+	/** Worlds where a compass doesn't open the Compass Menu (minigames: its Game Menu compass is Skript's). */
+	private final java.util.Set<String> skipWorlds = new java.util.HashSet<>();
 
 	public BedrockMenu(JavaPlugin plugin) {
 		this.plugin = plugin;
@@ -94,10 +97,21 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 
 	private void load() {
 		ConfigurationSection section = plugin.getConfig().getConfigurationSection("bedrock_menu");
-		title = section == null ? "Server Menu" : section.getString("title", "Server Menu");
-		content = section == null ? "" : section.getString("content", "");
-		buttons = new ArrayList<>();
-		if (section == null) return;
+		menus.clear();
+		skipWorlds.clear();
+		menus.put("main", readMenu(section, "Server Menu"));
+		if (section != null) section.getStringList("skip_worlds").forEach(skipWorlds::add);
+		ConfigurationSection others = plugin.getConfig().getConfigurationSection("menus");
+		if (others != null) {
+			for (String id : others.getKeys(false)) {
+				menus.put(id.toLowerCase(Locale.ROOT), readMenu(others.getConfigurationSection(id), id));
+			}
+		}
+	}
+
+	private Menu readMenu(ConfigurationSection section, String defaultTitle) {
+		List<Button> buttons = new ArrayList<>();
+		if (section == null) return new Menu(defaultTitle, "", buttons);
 		for (Map<?, ?> entry : section.getMapList("buttons")) {
 			Object text = entry.get("text");
 			Object command = entry.get("command");
@@ -118,32 +132,54 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 					image == null ? null : image.toString(), item == null || !item.isItem() ? Material.PAPER : item,
 					description, permission == null ? null : permission.toString()));
 		}
+		return new Menu(section.getString("title", defaultTitle), section.getString("content", ""), buttons);
 	}
 
 	private boolean isBedrock(Player player) {
 		return floodgate && FloodgateApi.getInstance().isFloodgatePlayer(player.getUniqueId());
 	}
 
-	private List<Button> visibleTo(Player player) {
+	/** The buttons this player may see, with {game} and {Game} filled in (game may be blank). */
+	private List<Button> visibleTo(Player player, Menu menu, String game) {
 		List<Button> visible = new ArrayList<>();
-		for (Button button : buttons) {
-			if (button.permission() == null || player.hasPermission(button.permission())) visible.add(button);
+		for (Button b : menu.buttons()) {
+			if (b.permission() != null && !player.hasPermission(b.permission())) continue;
+			// A button that needs a game is left out when there isn't one.
+			if (game.isEmpty() && (b.command().contains("{game}") || b.text().contains("{Game}"))) continue;
+			visible.add(new Button(fill(b.text(), game), fill(b.command(), game), b.image(), b.item(),
+					b.description().stream().map(line -> fill(line, game)).toList(), b.permission()));
 		}
 		return visible;
 	}
 
-	private void open(Player player) {
-		if (isBedrock(player)) openForm(player);
-		else openChest(player);
+	private static String fill(String text, String game) {
+		String pretty = game.isEmpty() ? "" : Character.toUpperCase(game.charAt(0)) + game.substring(1);
+		return text.replace("{game}", game).replace("{Game}", pretty);
 	}
 
+	private void open(Player player) {
+		open(player, menus.get("main"), "");
+	}
+
+	private void open(Player player, Menu menu, String game) {
+		if (isBedrock(player)) openForm(player, menu, game);
+		else openChest(player, menu, game);
+	}
+
+	/** /servermenu [menu] [game]: the Compass Menu, or a menu from the menus section of config.yml. */
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 		if (!(sender instanceof Player player)) {
 			sender.sendMessage("Only players can open the menu.");
 			return true;
 		}
-		open(player);
+		Menu menu = menus.get(args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "main");
+		if (menu == null) {
+			player.sendMessage(Component.text("There's no menu called " + args[0] + ".", NamedTextColor.RED));
+			return true;
+		}
+		String game = args.length > 1 ? args[1].toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "") : "";
+		open(player, menu, game);
 		return true;
 	}
 
@@ -153,6 +189,7 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 		Action action = event.getAction();
 		if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
 		if (event.getItem() == null || event.getItem().getType() != Material.COMPASS) return;
+		if (skipWorlds.contains(event.getPlayer().getWorld().getName())) return; // that world's own compass
 		Block clicked = event.getClickedBlock();
 		if (clicked != null && clicked.getType() == Material.LODESTONE) return; // linking a compass still works
 
@@ -176,6 +213,7 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 		Player player = event.getPlayer();
 		ItemStack item = player.getInventory().getItem(event.getNewSlot());
 		if (item == null || item.getType() != Material.COMPASS) return;
+		if (skipWorlds.contains(player.getWorld().getName())) return;
 		String how = !isBedrock(player) && player.hasPermission(WORLDEDIT_WAND) ? "Sneak + right-click" : "Right-click";
 		player.sendActionBar(Component.text(how + " to open the server menu", NamedTextColor.GOLD));
 	}
@@ -187,10 +225,10 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 
 	// ---------- Bedrock ----------
 
-	private void openForm(Player player) {
-		List<Button> shown = visibleTo(player);
+	private void openForm(Player player, Menu menu, String game) {
+		List<Button> shown = visibleTo(player, menu, game);
 		if (shown.isEmpty()) return;
-		SimpleForm.Builder form = SimpleForm.builder().title(title).content(content);
+		SimpleForm.Builder form = SimpleForm.builder().title(fill(menu.title(), game)).content(fill(menu.content(), game));
 		for (Button button : shown) {
 			if (button.image() == null) form.button(button.text());
 			else form.button(button.text(), button.image().startsWith("http") ? FormImage.Type.URL : FormImage.Type.PATH, button.image());
@@ -211,8 +249,8 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 
 	// ---------- Java ----------
 
-	private void openChest(Player player) {
-		List<Button> shown = visibleTo(player);
+	private void openChest(Player player, Menu menu, String game) {
+		List<Button> shown = visibleTo(player, menu, game);
 		if (shown.isEmpty()) return;
 		Holder holder = new Holder();
 		// Framed: 7 buttons a row inside a glass border, each row centered, a close
@@ -220,7 +258,7 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 		int innerRows = (shown.size() + PER_ROW - 1) / PER_ROW;
 		boolean framed = innerRows <= 4;
 		int rows = framed ? innerRows + 2 : Math.min(6, (shown.size() + 8) / 9);
-		Inventory inventory = Bukkit.createInventory(holder, rows * 9, Component.text(title));
+		Inventory inventory = Bukkit.createInventory(holder, rows * 9, Component.text(fill(menu.title(), game)));
 		holder.inventory = inventory;
 		if (framed) {
 			ItemStack frame = icon(FRAME, Component.text(" "), List.of());

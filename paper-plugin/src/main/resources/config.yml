@@ -21,6 +21,10 @@ blocks:
 bedrock_menu:
   title: Crobus SMP
   content: Pick something to do.
+  # A compass in these worlds doesn't open this menu: the minigames world has its own Game Menu
+  # compass (Skript game_compass.sk), which opens the game menus below.
+  skip_worlds:
+    - minigames
   buttons:
     - text: What's New
       command: whatsnew
@@ -193,3 +197,73 @@ bedrock_menu:
       description: Pick an online player to report to staff
       image: textures/items/redstone_dust
       item: REDSTONE
+
+# More menus, opened with /servermenu <menu> [game] (a form on Bedrock, a chest menu on Java).
+# Buttons work like bedrock_menu's. {game} becomes the game's command (spleef) and {Game} its
+# name (Spleef); a button with {game} or {Game} is left out when no game is given.
+# The Game Menu compass in the minigames world (Skript game_compass.sk) opens "game", or
+# "arcade" in the Arcade.
+menus:
+  game:
+    title: "{Game}"
+    content: What do you want to do?
+    buttons:
+      - text: Play {Game}
+        command: "{game} join"
+        description: Get in line for the next round (it starts when enough players are in)
+        image: textures/items/emerald
+        item: EMERALD
+      - text: Leave {Game}
+        command: "{game} leave"
+        description: Leave the game and go back where you came from
+        image: textures/items/door_wood
+        item: OAK_DOOR
+      - text: Other Games
+        command: minigames
+        description: Pick a different minigame
+        image: textures/items/compass_item
+        item: COMPASS
+      - text: Leave Minigames
+        command: minigamesleave
+        description: Back where you came from, out of the minigames world
+        image: textures/items/bed_red
+        item: RED_BED
+      - text: How to Play
+        command: wiki
+        description: The wiki explains every minigame
+        image: textures/items/book_normal
+        item: BOOK
+      - text: Server Menu
+        command: servermenu
+        description: The Compass Menu
+        image: textures/items/map_filled
+        item: FILLED_MAP
+  arcade:
+    title: Arcade
+    content: Vote on a game, play it, repeat.
+    buttons:
+      - text: Vote
+        command: arcade vote
+        description: Vote on the next game (when a vote is on)
+        image: textures/items/paper
+        item: PAPER
+      - text: Join the Arcade
+        command: arcade join
+        image: textures/items/emerald
+        item: EMERALD
+      - text: Leave the Arcade
+        command: arcade leave
+        image: textures/items/door_wood
+        item: OAK_DOOR
+      - text: Other Games
+        command: minigames
+        image: textures/items/compass_item
+        item: COMPASS
+      - text: How to Play
+        command: wiki
+        image: textures/items/book_normal
+        item: BOOK
+      - text: Server Menu
+        command: servermenu
+        image: textures/items/map_filled
+        item: FILLED_MAP

@@ -99,7 +99,7 @@ commands:
     permission: cobertoutilities.admin
   servermenu:
     description: Open the Compass Menu without a compass
-    usage: /servermenu
+    usage: /servermenu [menu] [game]
     aliases: [smenu]
   blackmarket:
     description: 'Where the Black Market dealer was last seen (admins: set his spots, prices and stock)'
