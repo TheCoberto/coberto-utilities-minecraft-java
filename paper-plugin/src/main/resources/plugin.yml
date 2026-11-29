@@ -18,6 +18,10 @@ commands:
     description: Give a Crate, Music Selector, Odd Button or Unbreakable Anvil
     usage: /utilitiesgive <crate|spooky_crate|holiday_crate|music_selector|prank_button|unbreakable_anvil> [player] [amount]
     permission: cobertoutilities.admin
+  utilitiesplace:
+    description: Place a Crate, Music Selector, Odd Button or Unbreakable Anvil at a spot (works from the console)
+    usage: /utilitiesplace <block> <world> <x> <y> <z>
+    permission: cobertoutilities.admin
   activity:
     description: Turn Activity Rewards on or off, or see the settings
     usage: /activity [true|false]
@@ -40,7 +44,7 @@ commands:
     permission: cobertoutilities.admin
   music:
     description: Music Selector settings
-    usage: /music [price|cooldown|maxqueue|autoplay|shuffle|songs|allow|playlist|songprice|stopall]
+    usage: /music [price|cooldown|maxqueue|autoplay|shuffle|songs|allow|playlist|songprice|area|worldarea|stopall]
     permission: cobertoutilities.admin
   musicskip:
     description: Skip the song at the nearest Music Selector

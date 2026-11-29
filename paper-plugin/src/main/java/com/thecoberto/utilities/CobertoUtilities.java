@@ -61,6 +61,8 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 
 		getCommand("utilitiesgive").setExecutor(this);
 		getCommand("utilitiesgive").setTabCompleter(this);
+		getCommand("utilitiesplace").setExecutor(this);
+		getCommand("utilitiesplace").setTabCompleter(this);
 	}
 
 	@Override
@@ -72,6 +74,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 	/** /utilitiesgive <block> [player] [amount] */
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+		if (command.getName().equals("utilitiesplace")) return place(sender, args);
 		if (args.length < 1 || args.length > 3) return false;
 		SpecialBlocks.Kind kind = blocks.kinds().get(args[0].toLowerCase(Locale.ROOT));
 		if (kind == null) {
@@ -91,9 +94,29 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		return true;
 	}
 
+	/** /utilitiesplace <block> <world> <x> <y> <z>: place one from the console. */
+	private boolean place(CommandSender sender, String[] args) {
+		if (args.length != 5) return false;
+		SpecialBlocks.Kind kind = blocks.kinds().get(args[0].toLowerCase(Locale.ROOT));
+		if (kind == null) {
+			Msg.error(sender, "Choose one of: " + String.join(", ", blocks.kinds().keySet()));
+			return true;
+		}
+		org.bukkit.World world = Bukkit.getWorld(args[1]);
+		Integer x = Msg.parseInt(args[2], -30_000_000, 30_000_000), y = Msg.parseInt(args[3], -2048, 2048), z = Msg.parseInt(args[4], -30_000_000, 30_000_000);
+		if (world == null || x == null || y == null || z == null) {
+			Msg.error(sender, "Usage: /utilitiesplace <block> <world> <x> <y> <z>");
+			return true;
+		}
+		blocks.placeAt(kind, world.getBlockAt(x, y, z));
+		sender.sendMessage(Component.text("Placed a " + kind.name() + " at " + world.getName() + " " + x + " " + y + " " + z + "."));
+		return true;
+	}
+
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
 		if (args.length == 1) return Msg.matching(new ArrayList<>(blocks.kinds().keySet()), args[0]);
+		if (args.length == 2 && command.getName().equals("utilitiesplace")) return Msg.matching(Bukkit.getWorlds().stream().map(org.bukkit.World::getName).toList(), args[1]);
 		if (args.length == 2) return null; // online player names
 		return List.of();
 	}

@@ -47,6 +47,12 @@ final class Station {
 				.filter(p -> p.getLocation().distanceSquared(center()) <= HEAR_RANGE * HEAR_RANGE).toList();
 	}
 
+	/** " in VIP Lounge" (or nothing when the selector's area has no name). */
+	Component where() {
+		String area = music.areaOf(block);
+		return area == null ? Component.empty() : Component.text(" in ").append(Component.text(area, NamedTextColor.GOLD));
+	}
+
 	void tellNearby(Component message) {
 		for (Player p : nearbyPlayers()) p.sendMessage(message);
 	}
@@ -66,7 +72,7 @@ final class Station {
 		// Volume 4 = heard up to 64 blocks away, like a jukebox.
 		block.getWorld().playSound(center(), track.sound(), SoundCategory.RECORDS, 4f, 1f);
 		Component message = MusicSelector.prefix().append(Component.text("Now playing "))
-				.append(Component.text(track.name(), NamedTextColor.AQUA));
+				.append(Component.text(track.name(), NamedTextColor.AQUA)).append(where());
 		if (entry.by() != null) message = message.append(Component.text(" (queued by " + entry.by() + ")"));
 		tellNearby(message.append(Component.text(".")));
 	}
@@ -103,7 +109,7 @@ final class Station {
 		if (current == null) return;
 		Track track = Track.all().get(current.id());
 		tellNearby(MusicSelector.prefix().append(Component.text("Skipped "))
-				.append(Component.text(track == null ? current.id() : track.name(), NamedTextColor.AQUA)).append(Component.text(".")));
+				.append(Component.text(track == null ? current.id() : track.name(), NamedTextColor.AQUA)).append(where()).append(Component.text(".")));
 		playNext();
 	}
 
@@ -111,7 +117,7 @@ final class Station {
 		if (current == null && queue.isEmpty()) return;
 		queue.clear();
 		stopCurrent();
-		tellNearby(MusicSelector.prefix().append(Component.text("The music was stopped.")));
+		tellNearby(MusicSelector.prefix().append(Component.text("The music was stopped")).append(where()).append(Component.text(".")));
 		updateLabel();
 	}
 

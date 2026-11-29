@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.21.0
+- **Music Selector messages say where:** "DrCrobus queued Sweden in VIP Lounge (#2 in line)", "Now playing Sweden in VIP Lounge (queued by DrCrobus)", and the same for skips and stops. The area is the selector's own name (`/music area <name>` next to it, `auto` to undo), else its WorldGuard region's greeting title (The Oasis, Market District...), else the world's name in `world_areas` in music.yml (`/music worldarea <world> <name|none>`; vip_lounge = VIP Lounge, minigames = Minigames by default).
+- New `/utilitiesplace <block> <world> <x> <y> <z>`: put a special block (like a Music Selector) at a spot, from the console.
+
 ## Paper 1.20.0
 - **Compass Menu: 5 new buttons**: Minigames (`/minigames`), Arcade Mode (`/arcade`), Faction HQ (`/hq`), Market District (`/warp market`) and VIP Lounge (`/viplounge`, only shown to players with `crobus.viplounge`).
 

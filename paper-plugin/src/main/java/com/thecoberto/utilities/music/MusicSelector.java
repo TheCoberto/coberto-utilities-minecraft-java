@@ -51,12 +51,24 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 	boolean shuffle = false;
 	List<String> playlist = new ArrayList<>();
 	Map<UUID, Long> cooldowns = new HashMap<>();
+	/** Area names shown in messages: one selector (position key), or a whole world. */
+	Map<String, String> areaNames = new HashMap<>();
+	Map<String, String> worldAreas = new HashMap<>(Map.of("vip_lounge", "VIP Lounge", "minigames", "Minigames"));
+	private final boolean worldGuard;
 
 	public MusicSelector(JavaPlugin plugin, SpecialBlocks blocks) {
 		this.blocks = blocks;
 		blocks.register(this);
 		store = new Store(plugin, "music.yml");
+		worldGuard = Bukkit.getPluginManager().isPluginEnabled("WorldGuard");
 		var y = store.yaml;
+		ConfigurationSection areas = y.getConfigurationSection("areas");
+		if (areas != null) for (String k : areas.getKeys(false)) areaNames.put(k.replace(';', ','), areas.getString(k));
+		ConfigurationSection worlds = y.getConfigurationSection("world_areas");
+		if (worlds != null) {
+			worldAreas.clear();
+			for (String k : worlds.getKeys(false)) worldAreas.put(k, worlds.getString(k));
+		}
 		if (y.contains("price")) {
 			price = y.getInt("price");
 			ConfigurationSection p = y.getConfigurationSection("prices");
@@ -123,6 +135,10 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 		y.set("shuffle", shuffle);
 		y.set("playlist", playlist);
 		y.set("known", new ArrayList<>(Track.all().keySet()));
+		y.set("areas", null);
+		areaNames.forEach((k, v) -> y.set("areas." + k.replace(',', ';'), v));
+		y.set("world_areas", null);
+		worldAreas.forEach((k, v) -> y.set("world_areas." + k, v));
 		y.set("cooldowns", null);
 		long now = System.currentTimeMillis();
 		cooldowns.forEach((uuid, until) -> {
@@ -133,6 +149,25 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 
 	Station station(Block block) {
 		return stations.computeIfAbsent(SpecialBlocks.key(block), k -> new Station(this, block));
+	}
+
+	/**
+	 * Where a selector is, for its messages ("Now playing X in VIP Lounge"): its own name if staff
+	 * gave it one, else the WorldGuard region's greeting title (The Oasis, Market District...),
+	 * else the world's name in world_areas. Null if none, and the messages leave it out.
+	 */
+	String areaOf(Block block) {
+		String own = areaNames.get(SpecialBlocks.key(block));
+		if (own != null) return own;
+		if (worldGuard) {
+			try {
+				String region = WorldGuardArea.at(block.getLocation().add(0.5, 0.5, 0.5));
+				if (region != null) return region;
+			} catch (RuntimeException | LinkageError e) {
+				// WorldGuard changed under us: fall back to the world name.
+			}
+		}
+		return worldAreas.get(block.getWorld().getName());
 	}
 
 	int priceOf(String id) {
@@ -211,6 +246,7 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 		} else {
 			station.tellNearby(prefix().append(Component.text(player.getName() + " queued "))
 					.append(Component.text(track.name(), NamedTextColor.AQUA))
+					.append(station.where())
 					.append(Component.text(" (#" + station.queue.size() + " in line).")));
 			station.updateLabel();
 		}
@@ -314,6 +350,35 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 				save();
 				showSongs(sender);
 			}
+			case "area" -> {
+				if (args.length < 2) return false;
+				if (!(sender instanceof Player player)) {
+					Msg.error(sender, "Stand next to a Music Selector to name it (or use /music worldarea <world> <name> from the console).");
+					return true;
+				}
+				var near = stations.values().stream().filter(st -> st.block.getWorld() == player.getWorld())
+						.filter(st -> st.block.getLocation().distanceSquared(player.getLocation()) <= 8 * 8)
+						.min(Comparator.comparingDouble(st -> st.block.getLocation().distanceSquared(player.getLocation())));
+				if (near.isEmpty()) {
+					Msg.error(sender, "No Music Selector within 8 blocks.");
+					return true;
+				}
+				String key = SpecialBlocks.key(near.get().block);
+				String name = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
+				if (name.equalsIgnoreCase("auto")) areaNames.remove(key);
+				else areaNames.put(key, name);
+				save();
+				String now = areaOf(near.get().block);
+				sender.sendMessage(prefix().append(Component.text("This selector's area is now " + (now == null ? "(none)" : now) + ".")));
+			}
+			case "worldarea" -> {
+				if (args.length < 3) return false;
+				String name = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
+				if (name.equalsIgnoreCase("none")) worldAreas.remove(args[1]);
+				else worldAreas.put(args[1], name);
+				save();
+				sender.sendMessage(prefix().append(Component.text("Selectors in " + args[1] + " with no region name now say: " + (name.equalsIgnoreCase("none") ? "(nothing)" : name) + ".")));
+			}
 			case "stopall" -> {
 				for (Station station : stations.values()) station.clear();
 				sender.sendMessage(prefix().append(Component.text("Stopped every loaded selector.")));
@@ -368,13 +433,15 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
 		if (!command.getName().equals("music")) return List.of();
 		if (args.length == 1) {
-			return Msg.matching(List.of("price", "cooldown", "maxqueue", "autoplay", "shuffle", "songs", "allow", "playlist", "songprice", "stopall"), args[0]);
+			return Msg.matching(List.of("price", "cooldown", "maxqueue", "autoplay", "shuffle", "songs", "allow", "playlist", "songprice", "area", "worldarea", "stopall"), args[0]);
 		}
 		String sub = args[0].toLowerCase(Locale.ROOT);
 		if (args.length == 2 && List.of("allow", "playlist", "songprice").contains(sub)) return Msg.matching(new ArrayList<>(Track.all().keySet()), args[1]);
 		if (args.length == 2 && List.of("autoplay", "shuffle").contains(sub)) return Msg.matching(List.of("true", "false"), args[1]);
 		if (args.length == 3 && List.of("allow", "playlist").contains(sub)) return Msg.matching(List.of("true", "false"), args[2]);
 		if (args.length == 3 && sub.equals("songprice")) return Msg.matching(List.of("default"), args[2]);
+		if (args.length == 2 && sub.equals("area")) return Msg.matching(List.of("auto"), args[1]);
+		if (args.length == 2 && sub.equals("worldarea")) return Msg.matching(Bukkit.getWorlds().stream().map(org.bukkit.World::getName).toList(), args[1]);
 		return List.of();
 	}
 }

@@ -148,6 +148,11 @@ public final class PrankButton implements SpecialBlocks.Kind, TabExecutor {
 	@Override
 	public void placed(Player player, Block block) {
 		Setup s = setup(block);
+		if (player == null) { // placed by staff with /utilitiesplace: no owner yet
+			save();
+			updateLabel(block);
+			return;
+		}
 		s.owner = player.getName();
 		s.ownerId = player.getUniqueId();
 		save();
