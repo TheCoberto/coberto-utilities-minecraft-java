@@ -138,6 +138,11 @@ bedrock_menu:
       description: Join or switch factions (first pick free, then $1000)
       image: textures/items/banner_pattern
       item: WHITE_BANNER
+    - text: My Faction
+      command: factionmembers
+      description: Who's in your faction, online members first
+      image: textures/items/name_tag
+      item: PLAYER_HEAD
     - text: Pick a Class
       command: class
       description: Choose a class with its own perks
