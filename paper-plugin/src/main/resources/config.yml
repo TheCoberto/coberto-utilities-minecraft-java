@@ -32,16 +32,31 @@ bedrock_menu:
       description: Teleport to spawn
       image: textures/items/bed_red
       item: RED_BED
+    - text: Warps
+      command: warpmenu
+      description: Oasis, Nether, End, Market, Faction HQ and more warps
+      image: textures/items/ender_pearl
+      item: ENDER_PEARL
     - text: Home
       command: homemenu
       description: Pick one of your homes to teleport to
       image: textures/items/door_wood
       item: OAK_DOOR
+    - text: My Claims
+      command: claimslist
+      description: Your land claims and how many claim blocks you have left
+      image: textures/items/gold_shovel
+      item: GOLDEN_SHOVEL
     - text: Balance
       command: bal
       description: See how much money you have
       image: textures/items/gold_ingot
       item: GOLD_INGOT
+    - text: Daily Rewards
+      command: rewards
+      description: Free money and items every day, week and month
+      image: textures/blocks/chest_front
+      item: CHEST
     - text: Random Teleport
       command: tpr
       description: Teleport to a random safe spot in the wild
@@ -67,6 +82,11 @@ bedrock_menu:
       description: See who has the most money
       image: textures/items/diamond
       item: DIAMOND
+    - text: My Stats
+      command: stat
+      description: Look up stats for you, other players or the server
+      image: textures/items/book_writable
+      item: WRITABLE_BOOK
     - text: Black Market
       command: blackmarket
       description: Where Shady Pete was last seen (he comes out at night)
@@ -87,6 +107,11 @@ bedrock_menu:
       description: Vote on a random minigame and play it together
       image: textures/items/firework_rocket
       item: FIREWORK_ROCKET
+    - text: Parkour
+      command: pa joinall
+      description: Pick a parkour course; finishing pays money
+      image: textures/items/feather
+      item: FEATHER
     - text: Faction HQ
       command: hq
       description: Go to your faction's HQ (members only)
@@ -158,3 +183,8 @@ bedrock_menu:
       description: See the biggest slot machine winners
       image: textures/items/emerald
       item: SUNFLOWER
+    - text: Report a Player
+      command: reportmenu
+      description: Pick an online player to report to staff
+      image: textures/items/redstone_dust
+      item: REDSTONE
