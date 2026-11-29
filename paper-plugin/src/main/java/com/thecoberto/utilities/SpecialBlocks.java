@@ -194,6 +194,14 @@ public final class SpecialBlocks implements Listener {
 		kind.removed(block);
 	}
 
+	/** Puts a special block at a spot without a player (staff: /utilitiesplace). */
+	public void placeAt(Kind kind, Block block) {
+		block.setType(material(kind));
+		placed.put(key(block), kind.id());
+		save();
+		kind.placed(null, block);
+	}
+
 	/** Removes it (the feature already took the block away, like an opened crate). */
 	public void remove(Block block) {
 		Kind kind = kinds.get(placed.get(key(block)));
