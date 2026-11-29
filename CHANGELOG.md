@@ -6,6 +6,7 @@ Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") ar
 - **Music Selector: 70 more songs.** Every music track in the game without a disc can now be queued: menu, overworld, biome, creative, water, swamp, Nether and End music (Sweden, Aria Math, Subwoofer Lullaby, Wet Hands and the rest). They play through the server resource pack (1.3.0+), which gives each its own sound; players without the pack hear nothing for them, and the menu says so.
 - The song menu has pages (Previous / Next) now that there are more than 27 songs.
 - Songs added in an update start out allowed and in the autoplay playlist, so staff don't have to turn each one on. Songs staff turned off stay off.
+- Fixed: Tears and Lava Chicken (added in 1.13.x) never showed up in a selector whose settings were saved before they existed. They're turned on now too.
 
 ## Paper 1.17.2
 - Fixed: Bedrock players could still lose a block by trying to place it in a WorldGuard region they can't build in (like spawn), and a shulker box lost that way took its contents with it. The plugin now refuses the placement before it starts (WorldGuard regions, using the WorldGuard API when it's installed), so the server never takes the item out of the hand. Opening chests and pressing buttons in those regions still works.

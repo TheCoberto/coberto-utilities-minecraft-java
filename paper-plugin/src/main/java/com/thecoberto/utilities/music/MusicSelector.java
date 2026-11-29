@@ -82,9 +82,13 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 		}
 		// Songs added to Track since the settings were saved start allowed and in the playlist,
 		// so staff don't have to turn each one on. "known" is every song the save has seen;
-		// saves from before it existed had seen only the disc songs.
-		List<String> known = y.contains("known") ? y.getStringList("known")
-				: Track.all().values().stream().filter(t -> !t.needsPack()).map(Track::id).toList();
+		// saves from before it existed only show what they listed. (Tears and Lava Chicken were
+		// added after the server's save was made and never got turned on; this catches them too.)
+		List<String> known = new ArrayList<>(y.getStringList("known"));
+		if (!y.contains("known")) {
+			known.addAll(allowed);
+			known.addAll(playlist);
+		}
 		boolean added = false;
 		for (String id : Track.all().keySet()) {
 			if (known.contains(id) || !y.contains("price")) continue;
