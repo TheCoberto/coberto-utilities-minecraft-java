@@ -3,7 +3,7 @@
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
 ## Paper 1.22.0
-- **Compass Menu: 6 new buttons**: Warps (`/warpmenu`), My Claims (`/claimslist`), Daily Rewards (`/rewards`), Parkour (`/pa joinall`), My Stats (`/stat`) and Report a Player (`/reportmenu`, a player-head picker in the server's `report_menu.sk`).
+- **Compass Menu: 7 new buttons**: Warps (`/warpmenu`), My Faction (`/factionmembers` with no faction: your own faction's members), My Claims (`/claimslist`), Daily Rewards (`/rewards`), Parkour (`/pa joinall`), My Stats (`/stat`) and Report a Player (`/reportmenu`, a player-head picker in the server's `report_menu.sk`).
 
 ## Paper 1.21.0
 - **Music Selector messages say where:** "DrCrobus queued Sweden in VIP Lounge (#2 in line)", "Now playing Sweden in VIP Lounge (queued by DrCrobus)", and the same for skips and stops. The area is the selector's own name (`/music area <name>` next to it, `auto` to undo), else its WorldGuard region's greeting title (The Oasis, Market District...), else the world's name in `world_areas` in music.yml (`/music worldarea <world> <name|none>`; vip_lounge = VIP Lounge, minigames = Minigames by default).
