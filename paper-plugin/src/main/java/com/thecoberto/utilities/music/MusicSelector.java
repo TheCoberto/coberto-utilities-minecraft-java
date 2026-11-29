@@ -80,8 +80,21 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 			allowed = new ArrayList<>(Track.all().keySet());
 			playlist = new ArrayList<>(Track.all().keySet());
 		}
+		// Songs added to Track since the settings were saved start allowed and in the playlist,
+		// so staff don't have to turn each one on. "known" is every song the save has seen;
+		// saves from before it existed had seen only the disc songs.
+		List<String> known = y.contains("known") ? y.getStringList("known")
+				: Track.all().values().stream().filter(t -> !t.needsPack()).map(Track::id).toList();
+		boolean added = false;
+		for (String id : Track.all().keySet()) {
+			if (known.contains(id) || !y.contains("price")) continue;
+			if (!allowed.contains(id)) allowed.add(id);
+			if (!playlist.contains(id)) playlist.add(id);
+			added = true;
+		}
 		allowed.removeIf(id -> !Track.all().containsKey(id));
 		playlist.removeIf(id -> !Track.all().containsKey(id));
+		if (added || !y.contains("known")) save();
 
 		menu = new MusicMenu(plugin, this);
 		Bukkit.getPluginManager().registerEvents(menu, plugin);
@@ -105,6 +118,7 @@ public final class MusicSelector implements SpecialBlocks.Kind, TabExecutor {
 		y.set("autoplay", autoplay);
 		y.set("shuffle", shuffle);
 		y.set("playlist", playlist);
+		y.set("known", new ArrayList<>(Track.all().keySet()));
 		y.set("cooldowns", null);
 		long now = System.currentTimeMillis();
 		cooldowns.forEach((uuid, until) -> {

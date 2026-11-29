@@ -31,6 +31,9 @@ import java.util.Objects;
 final class MusicMenu implements Listener {
 	private static final int SONG_SLOTS = 27;
 	private static final int INFO_SLOT = 27;
+	private static final int PREV_SLOT = 29;
+	private static final int PAGE_SLOT = 30;
+	private static final int NEXT_SLOT = 31;
 	private static final int SETTINGS_SLOT = 33;
 	private static final int SKIP_SLOT = 34;
 	private static final int STOP_SLOT = 35;
@@ -46,6 +49,8 @@ final class MusicMenu implements Listener {
 	private static final class Holder implements InventoryHolder {
 		Inventory inventory;
 		Station station;
+		int page;
+		int pages;
 		List<Track> songs;
 
 		@Override
@@ -55,17 +60,31 @@ final class MusicMenu implements Listener {
 	}
 
 	void open(Player player, Station station) {
+		open(player, station, 0);
+	}
+
+	void open(Player player, Station station, int page) {
 		Holder holder = new Holder();
 		holder.station = station;
-		holder.songs = music.allowed.stream().map(id -> Track.all().get(id)).filter(Objects::nonNull).limit(SONG_SLOTS).toList();
+		List<Track> all = music.allowed.stream().map(id -> Track.all().get(id)).filter(Objects::nonNull).toList();
+		holder.pages = Math.max(1, (all.size() + SONG_SLOTS - 1) / SONG_SLOTS);
+		holder.page = Math.max(0, Math.min(page, holder.pages - 1));
+		holder.songs = all.stream().skip((long) holder.page * SONG_SLOTS).limit(SONG_SLOTS).toList();
 		Inventory inv = Bukkit.createInventory(holder, 36, Component.text("Music Selector", NamedTextColor.LIGHT_PURPLE));
 		holder.inventory = inv;
 
 		for (int i = SONG_SLOTS; i < 36; i++) inv.setItem(i, item(Material.GRAY_STAINED_GLASS_PANE, Component.text(" ")));
 		for (int i = 0; i < holder.songs.size(); i++) {
 			Track t = holder.songs.get(i);
-			inv.setItem(i, item(t.icon(), Component.text(t.name(), NamedTextColor.AQUA),
-					gray(Money.format(music.priceOf(t.id()))), gray(Msg.time(t.length()))));
+			Component[] lore = t.needsPack()
+					? new Component[] { gray(Money.format(music.priceOf(t.id()))), gray(Msg.time(t.length())), gray("Heard with the server resource pack") }
+					: new Component[] { gray(Money.format(music.priceOf(t.id()))), gray(Msg.time(t.length())) };
+			inv.setItem(i, item(t.icon(), Component.text(t.name(), NamedTextColor.AQUA), lore));
+		}
+		if (holder.pages > 1) {
+			if (holder.page > 0) inv.setItem(PREV_SLOT, item(Material.ARROW, Component.text("Previous page", NamedTextColor.YELLOW)));
+			inv.setItem(PAGE_SLOT, item(Material.PAPER, Component.text("Page " + (holder.page + 1) + " of " + holder.pages, NamedTextColor.WHITE)));
+			if (holder.page < holder.pages - 1) inv.setItem(NEXT_SLOT, item(Material.ARROW, Component.text("Next page", NamedTextColor.YELLOW)));
 		}
 
 		List<Component> info = new ArrayList<>();
@@ -126,7 +145,13 @@ final class MusicMenu implements Listener {
 		int slot = event.getSlot();
 		Station station = holder.station;
 		Runnable action = null;
-		if (slot < holder.songs.size()) {
+		if (slot == PREV_SLOT && holder.page > 0) {
+			Bukkit.getScheduler().runTask(plugin, () -> open(player, station, holder.page - 1));
+			return;
+		} else if (slot == NEXT_SLOT && holder.page < holder.pages - 1) {
+			Bukkit.getScheduler().runTask(plugin, () -> open(player, station, holder.page + 1));
+			return;
+		} else if (slot < holder.songs.size()) {
 			Track track = holder.songs.get(slot);
 			action = () -> music.queueSong(player, station, track);
 		} else if (player.hasPermission(MusicSelector.ADMIN)) {
