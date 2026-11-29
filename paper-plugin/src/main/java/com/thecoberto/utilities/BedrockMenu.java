@@ -101,15 +101,20 @@ public final class BedrockMenu implements Listener, CommandExecutor {
 		skipWorlds.clear();
 		menus.put("main", readMenu(section, "Server Menu"));
 		if (section != null) section.getStringList("skip_worlds").forEach(skipWorlds::add);
-		// Not in the server's config.yml: use the jar's. (getConfigurationSection on a missing path
-		// makes a new empty section instead of returning the default one, so read the defaults.)
-		ConfigurationSection others = plugin.getConfig().isConfigurationSection("menus")
-				? plugin.getConfig().getConfigurationSection("menus")
-				: plugin.getConfig().getDefaults() == null ? null
-				: plugin.getConfig().getDefaults().getConfigurationSection("menus");
-		if (others != null) {
-			for (String id : others.getKeys(false)) {
-				menus.put(id.toLowerCase(Locale.ROOT), readMenu(others.getConfigurationSection(id), id));
+		// The jar's menus, then the server config.yml's (which win). Both are read with get(path, null):
+		// isConfigurationSection/getConfigurationSection see the jar's default, then hand back a new
+		// EMPTY section for a path the server's file doesn't have, so the menus came out empty.
+		org.bukkit.configuration.Configuration defaults = plugin.getConfig().getDefaults();
+		if (defaults != null) addMenus(defaults.get("menus", null));
+		addMenus(plugin.getConfig().get("menus", null));
+		plugin.getLogger().info("Menus: " + String.join(", ", menus.keySet()));
+	}
+
+	private void addMenus(Object section) {
+		if (!(section instanceof ConfigurationSection others)) return;
+		for (String id : others.getKeys(false)) {
+			if (others.get(id, null) instanceof ConfigurationSection menu) {
+				menus.put(id.toLowerCase(Locale.ROOT), readMenu(menu, id));
 			}
 		}
 	}
