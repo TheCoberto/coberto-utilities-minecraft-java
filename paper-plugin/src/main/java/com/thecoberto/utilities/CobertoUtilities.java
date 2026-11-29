@@ -50,6 +50,8 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		// Refuse placements in WorldGuard regions before they start. Checked here so the class
 		// (which uses WorldGuard's API) is never loaded without WorldGuard.
 		if (getServer().getPluginManager().isPluginEnabled("WorldGuard")) new RegionPlaceGuard(this);
+		// The same for GriefPrevention claims, with a "This land is claimed by ..." message.
+		ClaimPlaceGuard.start(this);
 		new MenuSortGuard(this);
 		new Lumberjack(this);
 		new BedrockMenu(this); // the compass menu: a form on Bedrock (needs Floodgate), a chest menu on Java
