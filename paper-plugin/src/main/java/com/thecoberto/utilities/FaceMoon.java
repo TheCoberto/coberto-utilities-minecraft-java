@@ -68,6 +68,8 @@ public final class FaceMoon implements Listener, TabExecutor {
 		y.addDefault("pack_sha1", "8de05aab58b5de90df1cffb8cb9c4e031372b563");
 		y.addDefault("bedrock_pack_url", "FaceMoonPack.mcpack"); // a file in this folder, or an https:// link served as application/zip
 		y.addDefault("bedrock_rejoin_hint", "&8&o(Bedrock: rejoin to see the moon tonight.)");
+		y.addDefault("watch_log", "bluemap/logs/webserver.log");
+		y.addDefault("watch_announce", "&8&oYou feel like you're being watched from above...");
 		y.options().copyDefaults(true);
 		store.save();
 		active = y.getBoolean("state.active");
@@ -90,6 +92,56 @@ public final class FaceMoon implements Listener, TabExecutor {
 		wasNight = w != null && isNight(w);
 		if (active() && !wasNight) setActive(false); // restarted after the night ended
 		Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 100L, 100L);
+		if (y.getString("watch_key", "").isBlank()) {
+			y.set("watch_key", UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+			store.save();
+		}
+		Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::readWatchLog, 100L, 100L);
+		Bukkit.getScheduler().runTaskTimer(plugin, this::watchTick, 120L, 100L);
+	}
+
+	// ---- watching from BlueMap ----
+	// While TheCoberto has the web map open through their watch link (?watch=<watch_key>), its
+	// sky-face.js fetches addons/sky-face/watch.txt?k=<key> every 20 seconds. BlueMap's webserver
+	// log records each request, so reading new lines of that log tells us they're watching. At
+	// night the face moon comes out for everyone, and goes away a minute after the map closes.
+
+	private static final long WATCH_TIMEOUT_MS = 60_000;
+	private volatile long lastWatchPing;
+	private long logPos = -1;
+	private boolean byWatcher; // the face is up because of the watcher, not a face night
+
+	private void readWatchLog() {
+		String key = store.yaml.getString("watch_key", "");
+		java.io.File log = new java.io.File(store.yaml.getString("watch_log", "bluemap/logs/webserver.log"));
+		if (key.isBlank() || !log.isFile()) return;
+		try (var f = new java.io.RandomAccessFile(log, "r")) {
+			long len = f.length();
+			if (logPos < 0 || len < logPos) logPos = Math.max(0, len - 4096); // first run or the log restarted
+			if (len == logPos) return;
+			f.seek(logPos);
+			byte[] buf = new byte[(int) Math.min(len - logPos, 8 * 1024 * 1024)];
+			f.readFully(buf);
+			logPos += buf.length;
+			if (new String(buf, java.nio.charset.StandardCharsets.UTF_8).contains("watch.txt?k=" + key)) lastWatchPing = System.currentTimeMillis();
+		} catch (java.io.IOException ignored) {
+			// try again next time
+		}
+	}
+
+	private void watchTick() {
+		World w = world();
+		if (w == null) return;
+		boolean watching = System.currentTimeMillis() - lastWatchPing < WATCH_TIMEOUT_MS;
+		if (watching && isNight(w) && !active()) {
+			byWatcher = true;
+			setActive(true);
+			String msg = store.yaml.getString("watch_announce", "");
+			if (!msg.isBlank()) Bukkit.broadcast(Msg.legacy(msg));
+		} else if (!watching && byWatcher && active()) {
+			byWatcher = false;
+			setActive(false);
+		}
 	}
 
 	// ---- settings ----
@@ -197,7 +249,10 @@ public final class FaceMoon implements Listener, TabExecutor {
 			}
 			case "on", "off" -> { y.set("enabled", sub.equals("on")); store.save(); ok(sender, "Face Moon is " + sub + "."); }
 			case "now" -> { start(world()); ok(sender, "The face is up for everyone until the next sunrise."); }
-			case "stop" -> { setActive(false); ok(sender, "The moon is back to normal."); }
+			case "stop" -> { lastWatchPing = 0; byWatcher = false; setActive(false); ok(sender, "The moon is back to normal."); }
+			case "watchlink" -> ok(sender, "Open BlueMap with ?watch=" + y.getString("watch_key", "")
+				+ " (like http://crobus.minecraft.best:8100/?watch=" + y.getString("watch_key", "")
+				+ ") and the face moon comes out at night while you have it open. The browser remembers it, so you only need the link once. Keep it private.");
 			case "tonight" -> { y.set("state.next", "face"); store.save(); ok(sender, "The next night will be a face night."); }
 			case "skip" -> { y.set("state.next", "plain"); store.save(); ok(sender, "The next night will have a normal moon."); }
 			case "mode" -> {
@@ -258,7 +313,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (args.length == 1) return Msg.matching(List.of("status", "on", "off", "now", "stop", "tonight", "skip", "mode",
+		if (args.length == 1) return Msg.matching(List.of("status", "watchlink", "on", "off", "now", "stop", "tonight", "skip", "mode",
 			"chance", "gap", "every", "phases", "announce", "pack", "reload"), args[0]);
 		if (args.length == 2 && args[0].equalsIgnoreCase("mode")) return Msg.matching(MODES, args[1]);
 		if (args.length >= 2 && args[0].equalsIgnoreCase("phases")) return Msg.matching(PHASES, args[args.length - 1]);
