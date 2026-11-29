@@ -77,6 +77,32 @@ bedrock_menu:
       description: Make, join and manage clans
       image: textures/items/name_tag
       item: NAME_TAG
+    - text: Minigames
+      command: minigames
+      description: Pick one of 14 minigames to play
+      image: textures/items/bow_standby
+      item: BOW
+    - text: Arcade Mode
+      command: arcade
+      description: Vote on a random minigame and play it together
+      image: textures/items/firework_rocket
+      item: FIREWORK_ROCKET
+    - text: Faction HQ
+      command: hq
+      description: Go to your faction's HQ (members only)
+      image: textures/items/banner_pattern
+      item: SHIELD
+    - text: Market District
+      command: warp market
+      description: Player shop stalls on the Oasis lake (/stall claim)
+      image: textures/blocks/barrel_side
+      item: EMERALD_BLOCK
+    - text: VIP Lounge
+      command: viplounge
+      description: The VIP-only lounge
+      image: textures/items/gold_ingot
+      item: GOLD_BLOCK
+      permission: crobus.viplounge
     - text: Peaceful or Fighter
       command: pvpmenu
       description: Choose whether other players can fight you
