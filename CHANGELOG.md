@@ -4,7 +4,7 @@ Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") ar
 
 ## Paper 1.25.0
 - **Claim place guard** (new `ClaimPlaceGuard`): a block placement in a GriefPrevention claim the player isn't trusted in is refused before it starts (like RegionPlaceGuard does for WorldGuard), so the server never takes the block out of the hand. Bedrock players could lose blocks there, like at spawn before 1.17.2. A message above the hotbar says "This land is claimed by <owner>. Ask them to /trust you." (admin claims: "This area is protected."), at most every 2 seconds. GriefPrevention is used by reflection (`Claim.allowBuild`), so trust, `/ignoreclaims` and admin rights all still count.
-- **Compass Menu: 3 new buttons** after Home: Teleport to a Player (`/tpamenu`) and Bring a Player (`/tpamenu here`), player-head pickers with Accept / Deny for requests (Skript tpa_menu.sk), and My Graves (`/graves`, the Graves plugin's list).
+- **Compass Menu: 2 new buttons** after Home: **Players** (`/playermenu`, Skript players_menu.sk: pick an online player, then Teleport to them, Bring them to you or Pay them, with Accept / Deny for teleport requests) and **My Graves** (`/graves`, the Graves plugin's list).
 - **`/namehome`** (Set Home Here): saves a home where you stand under a name you type: a form with a text box on Bedrock, the next chat message on Java (hidden from chat; `cancel` to stop, 60 seconds). Runs Essentials `/sethome <name>` as the player, so the home limit still applies. Names are cleaned to letters, numbers, `_` and `-` (16 max). `/namehome <name>` works too.
 
 ## Paper 1.24.2

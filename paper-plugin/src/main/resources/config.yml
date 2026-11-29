@@ -46,18 +46,14 @@ bedrock_menu:
       description: Pick one of your homes to teleport to, or set a new one
       image: textures/items/door_wood
       item: OAK_DOOR
-    - text: Teleport to a Player
-      command: tpamenu
+    - text: Players
+      command: playermenu
       description:
-        - Pick an online player and ask to teleport to them
-        - Accept or deny requests you got, too
+        - Pick an online player to teleport to,
+        - bring to you, or pay
+        - Accept or deny teleport requests, too
       image: textures/items/ender_pearl
-      item: ENDER_PEARL
-    - text: Bring a Player
-      command: tpamenu here
-      description: Pick an online player and ask them to come to you
-      image: textures/items/lead
-      item: LEAD
+      item: PLAYER_HEAD
     - text: My Graves
       command: graves
       description: Your graves, where you died, and how long they last
