@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.20.0
+- **Compass Menu: 5 new buttons**: Minigames (`/minigames`), Arcade Mode (`/arcade`), Faction HQ (`/hq`), Market District (`/warp market`) and VIP Lounge (`/viplounge`, only shown to players with `crobus.viplounge`).
+
 ## Paper 1.19.0
 - **Face Moon watch link:** while TheCoberto has the BlueMap web map open through their watch link, the face moon comes out in game at night (with a "being watched" message), and goes away a minute after the map closes. Staff get the link with `/facemoon watchlink`. It reads BlueMap's webserver log for the link's key (`watch_key`, `watch_log`, `watch_announce` in face-moon.yml).
 
