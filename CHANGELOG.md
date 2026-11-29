@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.22.1
+- **Market Board: Shop Updates thread.** New `shop-changes.thread-id` in market-board.yml: "New in the Shop" posts (new, removed and repriced items) and `/market announce` go to that thread instead of the channel. Empty keeps the old behaviour. The board and the Transactions feed are unchanged.
+
 ## Paper 1.22.0
 - **Compass Menu: 7 new buttons**: Warps (`/warpmenu`), My Faction (`/factionmembers` with no faction: your own faction's members), My Claims (`/claimslist`), Daily Rewards (`/rewards`), Parkour (`/pa joinall`), My Stats (`/stat`) and Report a Player (`/reportmenu`, a player-head picker in the server's `report_menu.sk`).
 

@@ -160,6 +160,12 @@ public final class MarketBoard implements TabExecutor {
 		return settings.getBoolean("transactions.enabled", true) && id != null ? id.trim() : "";
 	}
 
+	/** Thread for New in the Shop posts and announcements; blank posts them in the channel. */
+	private String changesThread() {
+		String id = settings.getString("shop-changes.thread-id", "");
+		return id == null ? "" : id.trim();
+	}
+
 	private void saveStats() {
 		stats.roll();
 		stats.save(data.createSection("today"));
@@ -361,7 +367,7 @@ public final class MarketBoard implements TabExecutor {
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			boolean ok = true;
 			for (String json : posts) {
-				if (!send(() -> new Webhook(webhookUrl).post(json, null), "posting shop changes")) {
+				if (!send(() -> new Webhook(webhookUrl).post(json, changesThread()), "posting shop changes")) {
 					ok = false;
 					break;
 				}
@@ -469,7 +475,7 @@ public final class MarketBoard implements TabExecutor {
 		e.put("timestamp", Instant.now().toString());
 		String json = Json.write(message(List.of(e)));
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-			boolean ok = send(() -> new Webhook(webhookUrl).post(json, null), "posting an announcement");
+			boolean ok = send(() -> new Webhook(webhookUrl).post(json, changesThread()), "posting an announcement");
 			report(sender, ok ? "Announcement posted." : "The announcement didn't post; see the console.", !ok);
 		});
 	}

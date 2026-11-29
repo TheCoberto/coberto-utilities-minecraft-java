@@ -45,6 +45,9 @@ shop-changes:
   enabled: true
   # Also post when an item's normal buy or sell price is changed.
   price-changes: true
+  # Thread (in the webhook's channel) for these posts and /market announce, like
+  # "🛒 Shop Updates". Empty: they go in the channel itself, under the board.
+  thread-id: ""
 
 transactions:
   enabled: true
