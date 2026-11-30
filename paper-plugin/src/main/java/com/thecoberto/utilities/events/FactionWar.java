@@ -45,6 +45,8 @@ final class FactionWar {
 
 	private Phase phase;
 	private long battleStart, battleEnd;
+	/** The last battle day whose standings went to Discord (1 = a day in). */
+	private int postedDay;
 	/** "name\tfaction" -> [kills, money, hold seconds]. */
 	private final Map<String, double[]> rows = new LinkedHashMap<>();
 	/** Faction -> seconds of points held (a point counts even with nobody standing on it). */
@@ -91,7 +93,81 @@ final class FactionWar {
 		else if (phase == Phase.BATTLE && now >= battleEnd) {
 			endBattle();
 			announce(now);
+		} else if (phase == Phase.BATTLE) dailyUpdate(now);
+	}
+
+	/** Once a day during the battle (at the hour it started): the standings so far, to Discord. */
+	private void dailyUpdate(long now) {
+		int day = (int) ((now - battleStart) / 86400);
+		if (day < 1 || day <= postedDay) return;
+		postedDay = day;
+		host.save();
+		Map<String, double[]> totals = factionTotals();
+		StringBuilder out = new StringBuilder();
+		if (totals.isEmpty()) {
+			out.append("No faction has scored yet. Plenty of time left!\n");
+		} else {
+			Map<String, Integer> standing = placementPoints(totals);
+			List<String> ranked = ranked(totals, standing);
+			String[] medals = {"🥇", "🥈", "🥉"};
+			for (int i = 0; i < ranked.size() && i < 3; i++) {
+				String f = ranked.get(i);
+				double[] t = totals.get(f);
+				out.append(medals[i]).append(" **").append(factionName.apply(f)).append("** · ").append(standing.get(f)).append(" pts")
+						.append(" (").append(Math.round(t[0])).append(" kills, ").append(Money.format(t[1])).append(" earned, ")
+						.append(minutes(t[2])).append(" held)\n");
+			}
+			out.append('\n');
+			for (int c = 0; c < 3; c++) {
+				Map<String, Double> perPlayer = new HashMap<>();
+				for (Map.Entry<String, double[]> e : rows.entrySet()) perPlayer.merge(e.getKey().split("\t", 2)[0], e.getValue()[c], Double::sum);
+				String top = null;
+				double best = 0;
+				for (Map.Entry<String, Double> e : perPlayer.entrySet()) {
+					if (e.getValue() > best) {
+						best = e.getValue();
+						top = e.getKey();
+					}
+				}
+				if (top == null) continue;
+				String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : minutes(best);
+				out.append("⭐ ").append(CATEGORY_NAMES[c]).append(" leader: **").append(top).append("** (").append(amount).append(")\n");
+			}
 		}
+		StringBuilder cps = new StringBuilder();
+		for (ControlPoint cp : points) cps.append(cps.isEmpty() ? "" : " · ").append(cp.label()).append(": ")
+				.append(cp.owner().isEmpty() ? "neutral" : factionName.apply(cp.owner()));
+		if (!cps.isEmpty()) out.append("\n🚩 ").append(cps).append('\n');
+		out.append("\nThe battle ends **").append(Weekly.when(battleEnd, host.zone())).append("**.");
+		host.discord("📊 Faction War: day " + day + " standings", out.toString(), 0xE67E22, false);
+	}
+
+	/** Placement points per category: 3 for the best, 2, 1 (only for a faction that scored in it). */
+	private static Map<String, Integer> placementPoints(Map<String, double[]> totals) {
+		Map<String, Integer> standing = new LinkedHashMap<>();
+		for (String f : totals.keySet()) standing.put(f, 0);
+		for (int c = 0; c < 3; c++) {
+			final int cat = c;
+			List<String> order = new ArrayList<>(totals.keySet());
+			order.sort((a, b) -> Double.compare(totals.get(b)[cat], totals.get(a)[cat]));
+			for (int i = 0; i < order.size() && i < 3; i++) {
+				if (totals.get(order.get(i))[cat] > 0) standing.merge(order.get(i), 3 - i, Integer::sum);
+			}
+		}
+		return standing;
+	}
+
+	/** Factions best first: placement points, then overall effort. */
+	private static List<String> ranked(Map<String, double[]> totals, Map<String, Integer> standing) {
+		List<String> ranked = new ArrayList<>(standing.keySet());
+		ranked.sort((a, b) -> {
+			int byPoints = Integer.compare(standing.get(b), standing.get(a));
+			if (byPoints != 0) return byPoints;
+			double sa = totals.get(a)[0] + totals.get(a)[2] / 60 + totals.get(a)[1] / 1000;
+			double sb = totals.get(b)[0] + totals.get(b)[2] / 60 + totals.get(b)[1] / 1000;
+			return Double.compare(sb, sa);
+		});
+		return ranked;
 	}
 
 	/** Announces the next war: prep now, battle from battleStart to battleEnd. */
@@ -128,6 +204,7 @@ final class FactionWar {
 
 	private void startBattle() {
 		phase = Phase.BATTLE;
+		postedDay = 0;
 		rows.clear();
 		factionHold.clear();
 		lastBalance.clear();
@@ -344,6 +421,7 @@ final class FactionWar {
 		to.set("phase", phase == null ? null : phase.name());
 		to.set("battle-start", battleStart);
 		to.set("battle-end", battleEnd);
+		to.set("posted-day", postedDay);
 		List<String> list = new ArrayList<>();
 		rows.forEach((k, r) -> list.add(r[0] + "\t" + r[1] + "\t" + r[2] + "\t" + k));
 		to.set("rows", list);
@@ -362,6 +440,7 @@ final class FactionWar {
 		}
 		battleStart = from.getLong("battle-start");
 		battleEnd = from.getLong("battle-end");
+		postedDay = from.getInt("posted-day");
 		rows.clear();
 		for (String line : from.getStringList("rows")) {
 			String[] p = line.split("\t", 4);
