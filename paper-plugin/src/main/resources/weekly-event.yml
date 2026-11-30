@@ -10,7 +10,7 @@
 #   /weeklyevent webhook <URL>      then  /weeklyevent board  (posts the history board: pin it)
 #
 # Commands: /weeklyevent (everyone: what's next, live standings, the Faction Battle)
-#   Staff: start [type] | stop | skip | next <type> | setpoint | board | webhook <url> | reload
+#   Staff: start [type] | stop | skip | next <type> | points | rebuildpoint <name> | board | webhook <url> | reload
 #   Types: crate_hunt, minigame_tournament, race_night, control_point
 # Skript reports the scores: /weeklyevent win <player> <game> (minigames.sk, every win) and
 #   /weeklyevent time <player> <seconds> <game> (the race games, every finish).
@@ -54,9 +54,14 @@ tournament-games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill,
 race-games: [Ice Boat Racing, Elytra Rings, Parkour Race]
 
 control-point:
-  # "world,x,z": built on the ground there (staff: /weeklyevent setpoint where you stand).
-  # Just north of The Oasis, away from claims.
-  location: "world,110,-60"
+  # Permanent arenas, built once (the first start after they're added) and protected all year: no
+  # breaking, placing, explosions, fire or liquids. During a Control Point event they all go live.
+  # "Name|theme|world,x,z" (themes: oasis, wild, fortress). Spots picked 2026-11-29 by a terrain scan:
+  # flat, dry, away from claims and regions.
+  points:
+    - "Oasis Point|oasis|world,190,-530"
+    - "Wild Point|wild|world,500,-200"
+    - "Far Point|fortress|world,-580,-784"
   # Seconds of standing on it (outnumbering other factions) to capture it. Fighters only.
   capture-seconds: 10
   # Every online member of the faction with the most seconds held.

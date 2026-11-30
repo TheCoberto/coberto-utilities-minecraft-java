@@ -102,7 +102,7 @@ commands:
     usage: /namehome [name]
   weeklyevent:
     description: The Weekly Event (a different event every week) and the Faction Battle
-    usage: /weeklyevent [start|stop|skip|next <type>|setpoint|board|webhook <url>|reload]
+    usage: /weeklyevent [start|stop|skip|next <type>|points|rebuildpoint <name>|board|webhook <url>|reload]
     aliases: [event, events]
   servermenu:
     description: Open the Compass Menu without a compass

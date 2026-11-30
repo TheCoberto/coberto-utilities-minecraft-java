@@ -8,94 +8,145 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
 /**
- * The Control Point for the weekly event: a 9-wide platform with a beacon in the middle, built on the
- * ground at a spot (weekly-event.yml control-point.location, or /weeklyevent setpoint). It starts
- * neutral (white). A faction captures it by having more players standing on it than any other
- * faction for {@code capture-seconds}; then the ring turns their color, and the faction holding it
- * scores a point every second. The area can't be broken or built on while the event runs (a
- * temporary WorldGuard region), and every block it changed is put back when it ends. What it
- * changed is saved, so a restart mid-event still restores it.
+ * One permanent Control Point: a generated arena in its own style (a platform with a wool capture
+ * ring, a working beacon in the middle whose beam takes the holder's color, and pillars for
+ * cover), inside a permanent WorldGuard region where nobody can break, place, blow up or burn
+ * anything. Between events it sits neutral (white). During a Control Point event, a faction
+ * captures it by having more Fighters in the ring than any other faction for {@code captureSeconds};
+ * the faction holding it scores a point every second (see WeeklyEvent). Peaceful players and
+ * newbies don't count.
  */
 final class ControlPoint {
-	private static final int RADIUS = 4;
-	static final String REGION = "weekly_control_point";
+	/** The capture ring. */
+	static final int RADIUS = 4;
+	/** The platform, pillars included. */
+	static final int ARENA = 8;
 
+	/** An arena style: floor, edge, fill (under the floor), pillar, pillar top. */
+	record Theme(Material floor, Material edge, Material fill, Material pillar, Material cap) {
+		static Theme of(String id) {
+			return switch (id == null ? "" : id.toLowerCase(Locale.ROOT)) {
+				// Sandy, like The Oasis.
+				case "oasis" -> new Theme(Material.SMOOTH_SANDSTONE, Material.CUT_SANDSTONE, Material.SANDSTONE,
+						Material.SANDSTONE_WALL, Material.LANTERN);
+				// Mossy ruins out in the wild.
+				case "wild" -> new Theme(Material.MOSSY_STONE_BRICKS, Material.MOSSY_COBBLESTONE, Material.COBBLESTONE,
+						Material.MOSSY_STONE_BRICK_WALL, Material.SOUL_LANTERN);
+				// A dark fortress between the faction HQs.
+				case "fortress" -> new Theme(Material.POLISHED_BLACKSTONE_BRICKS, Material.GILDED_BLACKSTONE, Material.BLACKSTONE,
+						Material.POLISHED_BLACKSTONE_BRICK_WALL, Material.SOUL_LANTERN);
+				default -> new Theme(Material.STONE_BRICKS, Material.CHISELED_STONE_BRICKS, Material.STONE_BRICKS,
+						Material.STONE_BRICK_WALL, Material.LANTERN);
+			};
+		}
+	}
+
+	final String name;
+	final String themeId;
 	private final JavaPlugin plugin;
 	private final Function<Player, String> factionOf;
 	private final Function<String, String> factionName;
-	/** world,x,y,z -> original block data, for putting it back. */
-	private final Map<String, String> original = new LinkedHashMap<>();
 	private Location center;
 	private String owner = "";
 	private String capturing = "";
 	private int progress;
-	/** Seconds of standing on it, outnumbering the others, to capture it (weekly-event.yml). */
 	int captureSeconds = 10;
 
-	ControlPoint(JavaPlugin plugin, Function<Player, String> factionOf, Function<String, String> factionName) {
+	ControlPoint(String name, String themeId, Location center, JavaPlugin plugin, Function<Player, String> factionOf,
+			Function<String, String> factionName) {
+		this.name = name;
+		this.themeId = themeId;
+		this.center = center;
 		this.plugin = plugin;
 		this.factionOf = factionOf;
 		this.factionName = factionName;
-	}
-
-	String owner() {
-		return owner;
 	}
 
 	Location center() {
 		return center;
 	}
 
+	String owner() {
+		return owner;
+	}
+
+	void owner(String owner) {
+		this.owner = owner == null ? "" : owner;
+	}
+
+	/** "Oasis Point (110, -60)". */
+	String label() {
+		return name + " (" + center.getBlockX() + ", " + center.getBlockZ() + ")";
+	}
+
+	String regionId() {
+		return "cp_" + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+	}
+
 	// ---------- building ----------
 
-	/** Builds it at the ground under (x, z). False if the world isn't there. */
-	boolean build(World world, int x, int z) {
-		restore();
-		Block top = world.getHighestBlockAt(x, z);
+	/**
+	 * Generates the arena on the ground at its spot and protects it. The floor goes on the ground
+	 * under the middle (trees and plants ignored); columns are filled down to solid ground (up to 12
+	 * blocks) so it doesn't float, and the space above is cleared.
+	 */
+	void build() {
+		Theme t = Theme.of(themeId);
+		World w = center.getWorld();
+		int x = center.getBlockX(), z = center.getBlockZ();
+		Block top = w.getHighestBlockAt(x, z);
+		while (top.getY() > w.getMinHeight() && (Tag.LEAVES.isTagged(top.getType()) || Tag.LOGS.isTagged(top.getType())
+				|| !top.getType().isSolid())) {
+			top = top.getRelative(0, -1, 0);
+		}
 		int floor = top.getY();
-		center = new Location(world, x + 0.5, floor + 1, z + 0.5);
-		for (int dx = -RADIUS; dx <= RADIUS; dx++) {
-			for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-				if (dx * dx + dz * dz > RADIUS * RADIUS + 1) continue;
-				set(world.getBlockAt(x + dx, floor, z + dz), Material.WHITE_CONCRETE);
-				for (int dy = 1; dy <= 4; dy++) set(world.getBlockAt(x + dx, floor + dy, z + dz), Material.AIR);
+		center = new Location(w, x + 0.5, floor + 1, z + 0.5);
+		for (int dx = -ARENA; dx <= ARENA; dx++) {
+			for (int dz = -ARENA; dz <= ARENA; dz++) {
+				int d = dx * dx + dz * dz;
+				if (d > ARENA * ARENA + 2) continue;
+				w.getBlockAt(x + dx, floor, z + dz).setType(d > (ARENA - 1) * (ARENA - 1) ? t.edge() : t.floor(), false);
+				for (int dy = 1; dy <= 12; dy++) {
+					Block below = w.getBlockAt(x + dx, floor - dy, z + dz);
+					if (below.getType().isSolid() && !Tag.LEAVES.isTagged(below.getType())) break;
+					below.setType(t.fill(), false);
+				}
+				for (int dy = 1; dy <= 8; dy++) w.getBlockAt(x + dx, floor + dy, z + dz).setType(Material.AIR, false);
 			}
 		}
-		set(world.getBlockAt(x, floor - 1, z), Material.IRON_BLOCK);
-		set(world.getBlockAt(x, floor, z), Material.BEACON);
-		owner = "";
-		capturing = "";
-		progress = 0;
-		paint();
-		protect(true);
-		return true;
+		// Pillars for cover at the four diagonals, and a low wall segment between each pair.
+		for (int[] c : new int[][] {{5, 5}, {-5, 5}, {5, -5}, {-5, -5}}) {
+			for (int dy = 1; dy <= 3; dy++) w.getBlockAt(x + c[0], floor + dy, z + c[1]).setType(t.pillar(), false);
+			w.getBlockAt(x + c[0], floor + 4, z + c[1]).setType(t.cap(), false);
+		}
+		for (int[] c : new int[][] {{0, 7}, {0, -7}, {7, 0}, {-7, 0}}) {
+			int sx = c[0] == 0 ? 1 : 0, sz = c[1] == 0 ? 1 : 0;
+			for (int i = -1; i <= 1; i++) w.getBlockAt(x + c[0] + i * sx, floor + 1, z + c[1] + i * sz).setType(t.pillar(), false);
+		}
+		// A working beacon: a 3x3 iron base under it, and colored glass above for the beam.
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) w.getBlockAt(x + dx, floor - 1, z + dz).setType(Material.IRON_BLOCK, false);
+		}
+		w.getBlockAt(x, floor, z).setType(Material.BEACON, false);
+		reset();
+		protect();
 	}
 
-	private void set(Block block, Material material) {
-		String key = key(block);
-		original.putIfAbsent(key, block.getBlockData().getAsString());
-		block.setType(material, false);
-	}
-
-	/** The ring and the glass over the beacon in the owner's color (white = neutral). */
-	private void paint() {
-		if (center == null) return;
-		World world = center.getWorld();
+	/** The ring and the beacon glass in the owner's color (white = neutral). */
+	void paint() {
+		World w = center.getWorld();
 		int x = center.getBlockX(), y = center.getBlockY() - 1, z = center.getBlockZ();
 		Material wool = switch (owner) {
 			case "azure" -> Material.BLUE_WOOL;
@@ -112,53 +163,42 @@ final class ControlPoint {
 		for (int dx = -RADIUS; dx <= RADIUS; dx++) {
 			for (int dz = -RADIUS; dz <= RADIUS; dz++) {
 				int d = dx * dx + dz * dz;
-				if (d > RADIUS * RADIUS + 1 || d < (RADIUS - 1) * (RADIUS - 1) + 1) continue;
-				Block b = world.getBlockAt(x + dx, y, z + dz);
-				original.putIfAbsent(key(b), b.getBlockData().getAsString());
-				b.setType(wool, false);
+				if (d <= RADIUS * RADIUS + 1 && d >= (RADIUS - 1) * (RADIUS - 1) + 1) w.getBlockAt(x + dx, y, z + dz).setType(wool, false);
 			}
 		}
-		Block g = world.getBlockAt(x, y + 1, z);
-		original.putIfAbsent(key(g), g.getBlockData().getAsString());
-		g.setType(glass, false);
+		w.getBlockAt(x, y + 1, z).setType(glass, false);
 	}
 
-	/** Puts every changed block back and removes the protection. */
-	void restore() {
-		protect(false);
-		List<Map.Entry<String, String>> entries = new ArrayList<>(original.entrySet());
-		java.util.Collections.reverse(entries);
-		for (Map.Entry<String, String> e : entries) {
-			String[] p = e.getKey().split(",");
-			World w = Bukkit.getWorld(p[0]);
-			if (w == null) continue;
-			try {
-				BlockData data = Bukkit.createBlockData(e.getValue());
-				w.getBlockAt(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])).setBlockData(data, false);
-			} catch (RuntimeException ignored) {
-				// A block type that no longer exists: leave it.
-			}
-		}
-		original.clear();
-		center = null;
+	/** Back to neutral (start and end of every event). */
+	void reset() {
 		owner = "";
+		capturing = "";
+		progress = 0;
+		paint();
 	}
 
-	private void protect(boolean on) {
+	void protect() {
 		if (!Bukkit.getPluginManager().isPluginEnabled("WorldGuard")) return;
 		try {
-			if (on && center != null) ControlPointRegion.create(center, RADIUS + 1);
-			else ControlPointRegion.remove(center != null ? center.getWorld() : Bukkit.getWorlds().get(0));
+			ControlPointRegion.create(regionId(), center, ARENA + 1);
 		} catch (RuntimeException | LinkageError e) {
-			plugin.getLogger().warning("Weekly Event: couldn't " + (on ? "protect" : "unprotect") + " the control point: " + e);
+			plugin.getLogger().warning("Weekly Event: couldn't protect " + name + ": " + e);
+		}
+	}
+
+	void unprotect() {
+		if (!Bukkit.getPluginManager().isPluginEnabled("WorldGuard")) return;
+		try {
+			ControlPointRegion.remove(regionId(), center.getWorld());
+		} catch (RuntimeException | LinkageError e) {
+			plugin.getLogger().warning("Weekly Event: couldn't unprotect " + name + ": " + e);
 		}
 	}
 
 	// ---------- capturing ----------
 
-	/** Every second while the event runs. Returns the faction that holds it (scores a point), or "". */
+	/** Every second while a Control Point event runs. Returns the faction holding it, or "". */
 	String tick() {
-		if (center == null) return "";
 		Map<String, Integer> present = new HashMap<>();
 		for (Player p : center.getWorld().getPlayers()) {
 			if (p.getGameMode() == GameMode.SPECTATOR || p.isDead() || !Pvp.isFighter(p)) continue; // Fighters only
@@ -168,7 +208,6 @@ final class ControlPoint {
 			String f = factionOf.apply(p);
 			if (!f.isEmpty()) present.merge(f, 1, Integer::sum);
 		}
-		// The faction with the most players on the point (a tie means contested: nothing moves).
 		String leader = "";
 		int most = 0;
 		boolean tie = false;
@@ -189,7 +228,7 @@ final class ControlPoint {
 			}
 			progress++;
 			center.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, center, 6, 1.5, 0.5, 1.5);
-			nearby(Component.text(factionName.apply(leader) + " is capturing the point: " + progress + "/" + needed, NamedTextColor.YELLOW));
+			nearby(Component.text(factionName.apply(leader) + " is capturing " + name + ": " + progress + "/" + needed, NamedTextColor.YELLOW));
 			if (progress >= needed) {
 				owner = leader;
 				capturing = "";
@@ -197,11 +236,14 @@ final class ControlPoint {
 				paint();
 				center.getWorld().playSound(center, Sound.UI_TOAST_CHALLENGE_COMPLETE, 2f, 1f);
 				Bukkit.broadcast(Component.text("[Weekly Event] ", NamedTextColor.GOLD)
-						.append(Component.text(factionName.apply(owner) + " captured the Control Point!", NamedTextColor.GREEN)));
+						.append(Component.text(factionName.apply(owner) + " captured " + label() + "!", NamedTextColor.GREEN)));
 			}
-		} else if (leader.isEmpty() || tie) {
-			if (tie) nearby(Component.text("The point is contested!", NamedTextColor.RED));
-			else if (!owner.isEmpty()) nearby(Component.text(factionName.apply(owner) + " holds the point", NamedTextColor.WHITE));
+		} else if (tie) {
+			nearby(Component.text(name + " is contested!", NamedTextColor.RED));
+		} else if (!owner.isEmpty()) {
+			nearby(Component.text(factionName.apply(owner) + " holds " + name, NamedTextColor.WHITE));
+		} else {
+			nearby(Component.text(name + " is neutral: Fighters, stand in the ring to capture it", NamedTextColor.GRAY));
 		}
 		return owner;
 	}
@@ -210,34 +252,5 @@ final class ControlPoint {
 		for (Player p : center.getWorld().getPlayers()) {
 			if (p.getLocation().distanceSquared(center) <= 40 * 40) p.sendActionBar(message);
 		}
-	}
-
-	// ---------- saving ----------
-
-	void save(ConfigurationSection to) {
-		to.set("center", center == null ? null : key(center.getBlock()));
-		to.set("owner", owner);
-		List<String> list = new ArrayList<>();
-		original.forEach((k, v) -> list.add(k + "|" + v));
-		to.set("original", list);
-	}
-
-	void load(ConfigurationSection from) {
-		if (from == null) return;
-		String c = from.getString("center");
-		if (c != null) {
-			String[] p = c.split(",");
-			World w = Bukkit.getWorld(p[0]);
-			if (w != null) center = new Location(w, Integer.parseInt(p[1]) + 0.5, Integer.parseInt(p[2]), Integer.parseInt(p[3]) + 0.5);
-		}
-		owner = from.getString("owner", "");
-		for (String line : from.getStringList("original")) {
-			int bar = line.indexOf('|');
-			if (bar > 0) original.put(line.substring(0, bar), line.substring(bar + 1));
-		}
-	}
-
-	private static String key(Block b) {
-		return b.getWorld().getName() + "," + b.getX() + "," + b.getY() + "," + b.getZ();
 	}
 }

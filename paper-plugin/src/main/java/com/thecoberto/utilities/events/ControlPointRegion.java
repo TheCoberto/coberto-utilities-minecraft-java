@@ -11,19 +11,19 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 /**
- * The control point's temporary WorldGuard region: nobody can break or place blocks there (staff
- * with WorldGuard bypass still can). Only touched when WorldGuard is installed.
+ * A Control Point's permanent WorldGuard region: nobody can break, place, blow up or burn
+ * anything there (staff with WorldGuard bypass still can). Only touched when WorldGuard is installed.
  */
 final class ControlPointRegion {
 	private ControlPointRegion() {
 	}
 
-	static void create(Location center, int radius) {
+	static void create(String id, Location center, int radius) {
 		RegionManager rm = WorldGuard.getInstance().getPlatform().getRegionContainer().get(BukkitAdapter.adapt(center.getWorld()));
 		if (rm == null) return;
 		int x = center.getBlockX(), y = center.getBlockY(), z = center.getBlockZ();
-		ProtectedCuboidRegion region = new ProtectedCuboidRegion(ControlPoint.REGION,
-				BlockVector3.at(x - radius, y - 3, z - radius), BlockVector3.at(x + radius, y + 6, z + radius));
+		ProtectedCuboidRegion region = new ProtectedCuboidRegion(id,
+				BlockVector3.at(x - radius, y - 14, z - radius), BlockVector3.at(x + radius, y + 10, z + radius));
 		region.setPriority(20);
 		region.setFlag(Flags.BLOCK_BREAK, StateFlag.State.DENY);
 		region.setFlag(Flags.BLOCK_PLACE, StateFlag.State.DENY);
@@ -33,11 +33,13 @@ final class ControlPointRegion {
 		region.setFlag(Flags.FIRE_SPREAD, StateFlag.State.DENY);
 		region.setFlag(Flags.LAVA_FLOW, StateFlag.State.DENY);
 		region.setFlag(Flags.WATER_FLOW, StateFlag.State.DENY);
+		region.setFlag(Flags.ENDER_BUILD, StateFlag.State.DENY);
+		region.setFlag(Flags.GREET_TITLE, "§6" + id.substring(3).replace('_', ' ').toUpperCase(java.util.Locale.ROOT));
 		rm.addRegion(region);
 	}
 
-	static void remove(World world) {
+	static void remove(String id, World world) {
 		RegionManager rm = WorldGuard.getInstance().getPlatform().getRegionContainer().get(BukkitAdapter.adapt(world));
-		if (rm != null && rm.hasRegion(ControlPoint.REGION)) rm.removeRegion(ControlPoint.REGION);
+		if (rm != null && rm.hasRegion(id)) rm.removeRegion(id);
 	}
 }

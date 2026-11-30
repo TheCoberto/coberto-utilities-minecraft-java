@@ -100,7 +100,8 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 	/** Player (or faction) -> points; for races, best time in seconds (lower is better). */
 	private final Map<String, Double> scores = new LinkedHashMap<>();
 	private final Set<String> huntCrates = new HashSet<>();
-	private final ControlPoint point;
+	/** The permanent Control Points (control-point.points in weekly-event.yml). */
+	private final List<ControlPoint> points = new ArrayList<>();
 	private final FactionBattle battle;
 	private int pointTicks;
 
@@ -110,18 +111,14 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		settingsFile = new File(plugin.getDataFolder(), "weekly-event.yml");
 		dataFile = new File(plugin.getDataFolder(), "weekly-event-data.yml");
 		if (!settingsFile.exists()) plugin.saveResource("weekly-event.yml", false);
-		point = new ControlPoint(plugin, WeeklyEvent::factionOf, WeeklyEvent::factionName);
 		battle = new FactionBattle(WeeklyEvent::factionOf);
 		load();
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 		plugin.getCommand("weeklyevent").setExecutor(this);
 		plugin.getCommand("weeklyevent").setTabCompleter(this);
 		Crates.onOpen = this::onCrateOpen;
-		// A control point left over from a restart mid-event (not running any more): put it back.
-		if (!(running && type == Type.CONTROL_POINT) && point.center() != null) {
-			point.restore();
-			save();
-		}
+		// Once the worlds are loaded: build any Control Point arena that hasn't been built yet.
+		Bukkit.getScheduler().runTaskLater(plugin, this::buildMissingPoints, 20L * 15);
 		Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L * 20, 20L * 30);
 		Bukkit.getScheduler().runTaskTimer(plugin, this::pointTick, 20L * 25, 20L);
 	}
@@ -129,8 +126,11 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 	/** Every second while a Control Point event runs: the holder scores a point. */
 	private void pointTick() {
 		if (!running || type != Type.CONTROL_POINT) return;
-		String owner = point.tick();
-		if (!owner.isEmpty()) scores.merge(owner, 1.0, Double::sum);
+		// Every point held scores for its faction, so holding 2 of 3 scores twice as fast.
+		for (ControlPoint cp : points) {
+			String owner = cp.tick();
+			if (!owner.isEmpty()) scores.merge(owner, 1.0, Double::sum);
+		}
 		if (++pointTicks % 10 == 0) save();
 	}
 
@@ -155,8 +155,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		}
 		huntCrates.clear();
 		huntCrates.addAll(data.getStringList("hunt-crates"));
-		point.load(data.getConfigurationSection("point"));
-		point.captureSeconds = settings.getInt("control-point.capture-seconds", 10);
+		loadPoints();
 		battle.load(data.getConfigurationSection("battle"));
 	}
 
@@ -172,7 +171,10 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		scores.forEach((name, score) -> list.add(score + "\t" + name));
 		data.set("scores", list);
 		data.set("hunt-crates", new ArrayList<>(huntCrates));
-		point.save(data.createSection("point"));
+		for (ControlPoint cp : points) {
+			data.set("points." + cp.regionId() + ".center", key(cp.center()));
+			data.set("points." + cp.regionId() + ".owner", cp.owner());
+		}
 		battle.save(data.createSection("battle"));
 		try {
 			data.save(dataFile);
@@ -300,7 +302,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		scores.clear();
 		save();
 		if (type == Type.CRATE_HUNT) placeCrates();
-		if (type == Type.CONTROL_POINT) buildPoint();
+		if (type == Type.CONTROL_POINT) points.forEach(ControlPoint::reset);
 		Component msg = prefix().append(Component.text(title() + " has started! ", NamedTextColor.GREEN))
 				.append(Component.text(howToPlay(), NamedTextColor.WHITE));
 		Bukkit.broadcast(msg);
@@ -313,7 +315,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 	private void finish() {
 		running = false;
 		if (type == Type.CRATE_HUNT) clearCrates();
-		if (type == Type.CONTROL_POINT) point.restore();
+		if (type == Type.CONTROL_POINT) points.forEach(ControlPoint::reset);
 		List<Map.Entry<String, Double>> ranked = ranked();
 		StringBuilder results = new StringBuilder();
 		List<Double> prizes = new ArrayList<>();
@@ -396,7 +398,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 			case CRATE_HUNT -> "Fresh crates are hidden around the map near The Oasis. Open the most crates to win (Holiday Crates count double)!";
 			case MINIGAME_TOURNAMENT -> "Play " + game + " (`/minigames`). Most wins in the hour takes the prize!";
 			case RACE_NIGHT -> "Race " + game + " (`/minigames`). The fastest time in the hour wins!";
-			case CONTROL_POINT -> "A Control Point has appeared" + (point.center() == null ? "" : " at " + point.center().getBlockX() + ", " + point.center().getBlockZ()) + "! It starts neutral: Fighters, stand on it with your faction to capture it (outnumber the others), then hold it. Peaceful players don't count. The faction holding it scores every second. The winning faction's online members all get paid!";
+			case CONTROL_POINT -> "Capture the Control Points: " + pointList() + ". They start neutral. Fighters, stand in a point's ring with your faction (outnumber the others) to capture it, then hold it. Every point your faction holds scores every second. Peaceful players can't capture. The winning faction's online members all get paid!";
 		};
 	}
 
@@ -463,17 +465,69 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 
 	// ---------------------------------------------------------------- Control Point
 
-	/** Builds the point at control-point.location ("world,x,z"; the ground height is found). */
-	private void buildPoint() {
-		String[] p = settings.getString("control-point.location", "world,300,-200").split(",");
-		try {
+	/**
+	 * The points from control-point.points ("Name|theme|world,x,z"). Where one has been built, its
+	 * real center (on the ground) and owner come from weekly-event-data.yml.
+	 */
+	private void loadPoints() {
+		points.clear();
+		for (String line : settings.getStringList("control-point.points")) {
+			String[] parts = line.split("\\|");
+			if (parts.length < 3) continue;
+			String[] p = parts[2].split(",");
 			World w = Bukkit.getWorld(p[0].trim());
-			if (w == null) throw new IllegalArgumentException("no world " + p[0]);
-			point.captureSeconds = settings.getInt("control-point.capture-seconds", 10);
-			point.build(w, Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim()));
-			save();
-		} catch (RuntimeException e) {
-			plugin.getLogger().warning("Weekly Event: couldn't build the control point (control-point.location in weekly-event.yml): " + e);
+			if (w == null) continue;
+			try {
+				Location at = new Location(w, Integer.parseInt(p[1].trim()) + 0.5, 64, Integer.parseInt(p[2].trim()) + 0.5);
+				ControlPoint cp = new ControlPoint(parts[0].trim(), parts[1].trim(), at, plugin, WeeklyEvent::factionOf, WeeklyEvent::factionName);
+				cp.captureSeconds = settings.getInt("control-point.capture-seconds", 10);
+				String saved = data.getString("points." + cp.regionId() + ".center");
+				if (saved != null) {
+					ControlPoint built = new ControlPoint(cp.name, cp.themeId, location(saved, at), plugin, WeeklyEvent::factionOf, WeeklyEvent::factionName);
+					built.captureSeconds = cp.captureSeconds;
+					built.owner(data.getString("points." + cp.regionId() + ".owner", ""));
+					cp = built;
+				}
+				points.add(cp);
+			} catch (NumberFormatException ignored) {
+			}
+		}
+	}
+
+	/** Builds (once) each arena that hasn't been built yet. */
+	private void buildMissingPoints() {
+		boolean any = false;
+		for (ControlPoint cp : points) {
+			if (data.getString("points." + cp.regionId() + ".center") != null) continue;
+			cp.build();
+			data.set("points." + cp.regionId() + ".center", key(cp.center()));
+			plugin.getLogger().info("Weekly Event: built the Control Point arena " + cp.label() + ".");
+			any = true;
+		}
+		if (any) save();
+	}
+
+	/** "Oasis Point (190, -530), Wild Point (500, -200) and Far Point (-580, -784)". */
+	private String pointList() {
+		List<String> labels = new ArrayList<>();
+		for (ControlPoint cp : points) labels.add("**" + cp.label() + "**");
+		if (labels.isEmpty()) return "(none set up)";
+		if (labels.size() == 1) return labels.get(0);
+		return String.join(", ", labels.subList(0, labels.size() - 1)) + " and " + labels.get(labels.size() - 1);
+	}
+
+	private static String key(Location l) {
+		return l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ();
+	}
+
+	private static Location location(String key, Location fallback) {
+		String[] p = key.split(",");
+		World w = Bukkit.getWorld(p[0]);
+		if (w == null || p.length < 4) return fallback;
+		try {
+			return new Location(w, Integer.parseInt(p[1]) + 0.5, Integer.parseInt(p[2]), Integer.parseInt(p[3]) + 0.5);
+		} catch (NumberFormatException e) {
+			return fallback;
 		}
 	}
 
@@ -672,7 +726,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 					if (p != null) p.sendMessage(prefix().append(Component.text("New Race Night best: " + score(secs) + "!", NamedTextColor.GREEN)));
 				}
 			}
-			case "start", "stop", "skip", "next", "webhook", "reload", "setpoint", "board" -> {
+			case "start", "stop", "skip", "next", "webhook", "reload", "points", "rebuildpoint", "board" -> {
 				if (!admin) {
 					Msg.error(sender, "Only staff can do that.");
 					return true;
@@ -745,20 +799,26 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 				settings = YamlConfiguration.loadConfiguration(settingsFile);
 				sender.sendMessage(Component.text("weekly-event.yml reloaded.", NamedTextColor.GREEN));
 			}
-			case "setpoint" -> {
-				if (!(sender instanceof Player p)) {
-					Msg.error(sender, "Stand where the Control Point should go and run this in game.");
+			case "points" -> {
+				if (points.isEmpty()) sender.sendMessage(Component.text("No Control Points (control-point.points in weekly-event.yml).", NamedTextColor.GRAY));
+				for (ControlPoint cp : points) {
+					boolean built = data.getString("points." + cp.regionId() + ".center") != null;
+					sender.sendMessage(Component.text(" " + cp.label() + " y " + cp.center().getBlockY() + ", " + cp.themeId + ", region " + cp.regionId()
+							+ (built ? "" : " (not built yet)") + (cp.owner().isEmpty() ? ", neutral" : ", held by " + factionName(cp.owner())), NamedTextColor.WHITE));
+				}
+			}
+			case "rebuildpoint" -> {
+				String name = args.length > 1 ? String.join(" ", List.of(args).subList(1, args.length)) : "";
+				ControlPoint found = null;
+				for (ControlPoint cp : points) if (cp.name.equalsIgnoreCase(name)) found = cp;
+				if (found == null) {
+					Msg.error(sender, "Usage: /weeklyevent rebuildpoint <name> (see /weeklyevent points)");
 					return;
 				}
-				Location l = p.getLocation();
-				settings.set("control-point.location", l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockZ());
-				try {
-					settings.save(settingsFile);
-				} catch (IOException e) {
-					Msg.error(sender, "Couldn't save weekly-event.yml: " + e);
-					return;
-				}
-				sender.sendMessage(Component.text("The Control Point will be built here (" + l.getBlockX() + ", " + l.getBlockZ() + ") next time.", NamedTextColor.GREEN));
+				found.build();
+				data.set("points." + found.regionId() + ".center", key(found.center()));
+				save();
+				sender.sendMessage(Component.text("Rebuilt " + found.label() + ".", NamedTextColor.GREEN));
 			}
 			case "board" -> {
 				data.set("board-message-id", null);
@@ -799,7 +859,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
 		if (!sender.hasPermission(ADMIN)) return List.of();
-		if (args.length == 1) return Msg.matching(List.of("start", "stop", "skip", "next", "webhook", "reload", "setpoint", "board"), args[0]);
+		if (args.length == 1) return Msg.matching(List.of("start", "stop", "skip", "next", "webhook", "reload", "points", "rebuildpoint", "board"), args[0]);
 		if (args.length == 2 && (args[0].equalsIgnoreCase("start") || args[0].equalsIgnoreCase("next"))) {
 			return Msg.matching(List.of("crate_hunt", "minigame_tournament", "race_night", "control_point"), args[1]);
 		}
