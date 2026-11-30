@@ -1,0 +1,69 @@
+# Weekly Event: a different event every week, picked at random (never last week's), run automatically.
+#  - The next event is picked as soon as one ends. 24 hours before it starts, it's announced on
+#    Discord and in game; 15 minutes before, a reminder; then the start, and the results at the end.
+#  - Prizes are paid automatically.
+#  - Alongside it, the week-long Faction Battle (kills one week, money earned the next) ends at
+#    each weekly event's start and pays the winning faction.
+#  - An Event History board on Discord (one message, edited) keeps the last 10 results.
+#
+# Setup: make a Discord channel (like #events), add a webhook, then in the console:
+#   /weeklyevent webhook <URL>      then  /weeklyevent board  (posts the history board: pin it)
+#
+# Commands: /weeklyevent (everyone: what's next, live standings, the Faction Battle)
+#   Staff: start [type] | stop | skip | next <type> | setpoint | board | webhook <url> | reload
+#   Types: crate_hunt, minigame_tournament, race_night, control_point
+# Skript reports the scores: /weeklyevent win <player> <game> (minigames.sk, every win) and
+#   /weeklyevent time <player> <seconds> <game> (the race games, every finish).
+
+enabled: true
+
+# When it runs (server time zone below).
+day: SATURDAY
+time: "20:00"
+timezone: America/New_York
+duration-minutes: 60
+announce-hours-before: 24
+reminder-minutes-before: 15
+
+# Random pick each week from these (never the same twice in a row).
+rotation:
+  - crate_hunt
+  - minigame_tournament
+  - race_night
+  - control_point
+
+# Top 3 in Crate Hunt, Minigame Tournament and Race Night.
+prizes: [3000, 1500, 750]
+
+webhook-name: "Kingdom Events"
+# A Discord role to ping when an event is announced and when it starts (role ID; empty: no ping).
+ping-role-id: ""
+
+crate-hunt:
+  crates: 12
+  # Holiday Crates count double.
+  holiday-crates: 3
+  # Where crates are hidden: "world,x1,z1,x2,z2" boxes. Never inside a claim; on solid ground.
+  areas:
+    - "world,-150,-500,350,100"
+
+# The minigame for a Minigame Tournament (names as the minigames report wins).
+tournament-games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena]
+
+# The race for a Race Night (best time wins).
+race-games: [Ice Boat Racing, Elytra Rings, Parkour Race]
+
+control-point:
+  # "world,x,z": built on the ground there (staff: /weeklyevent setpoint where you stand).
+  # Just north of The Oasis, away from claims.
+  location: "world,110,-60"
+  # Seconds of standing on it (outnumbering other factions) to capture it. Fighters only.
+  capture-seconds: 10
+  # Every online member of the faction with the most seconds held.
+  prize: 1000
+
+faction-battle:
+  # Every member of the winning faction who scored at least once.
+  reward: 1500
+  # The week's top player, whatever their faction.
+  top-player-bonus: 2500

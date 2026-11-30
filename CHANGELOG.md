@@ -2,6 +2,12 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.0
+- **Weekly Event** (new `events` package, weekly-event.yml, `/weeklyevent` aka `/event`): every Saturday 8 PM Eastern, a different event picked at random (never last week's) from Crate Hunt, Minigame Tournament, Race Night and Control Point. Announced on Discord and in game 24 hours before, reminded 15 minutes before, started and scored automatically, prizes paid (top 3: $3,000 / $1,500 / $750). Crate Hunt hides fresh crates (12 + 3 Holiday, never in a claim) and clears the unopened ones after. Control Point builds a capture platform (WorldGuard-protected while it runs, every block put back after): starts neutral, factions capture it by outnumbering the others on it (Fighters only), the holder scores every second, and every online member of the winning faction is paid. Scores come from Skript (`weeklyevent win`, `weeklyevent time`).
+- **Faction Battle**: a week-long faction contest alongside it, alternating kills and money earned; it ends at each weekly event, paying every member of the winning faction who helped plus a bonus for the top player.
+- **Event History board**: one Discord message, edited after every event, with the last 10 results and what's next.
+- `ClaimPlaceGuard.claimed()`, `Crates.onOpen`.
+
 ## Paper 1.25.0
 - **Claim place guard** (new `ClaimPlaceGuard`): a block placement in a GriefPrevention claim the player isn't trusted in is refused before it starts (like RegionPlaceGuard does for WorldGuard), so the server never takes the block out of the hand. Bedrock players could lose blocks there, like at spawn before 1.17.2. A message above the hotbar says "This land is claimed by <owner>. Ask them to /trust you." (admin claims: "This area is protected."), at most every 2 seconds. GriefPrevention is used by reflection (`Claim.allowBuild`), so trust, `/ignoreclaims` and admin rights all still count.
 - **Compass Menu: 2 new buttons** after Home: **Players** (`/playermenu`, Skript players_menu.sk: pick an online player, then Teleport to them, Bring them to you or Pay them, with Accept / Deny for teleport requests) and **My Graves** (`/graves`, the Graves plugin's list).

@@ -33,13 +33,24 @@ import java.util.UUID;
  * when building is allowed; it already accounts for trust, /ignoreclaims and admin claims), so this
  * plugin builds and loads without it. Only started when GriefPrevention is installed.
  */
-final class ClaimPlaceGuard implements Listener {
+public final class ClaimPlaceGuard implements Listener {
 	private static final long MESSAGE_EVERY_MS = 2000;
 
 	private final Plugin plugin;
 	private final Object dataStore;
 	private final Method getClaimAt, allowBuild, getOwnerName, isAdminClaim;
 	private final Map<UUID, Long> lastMessage = new HashMap<>();
+	private static ClaimPlaceGuard instance;
+
+	/** True if a GriefPrevention claim covers this spot (false if GriefPrevention isn't there). */
+	public static boolean claimed(Location at) {
+		if (instance == null) return false;
+		try {
+			return instance.getClaimAt.invoke(instance.dataStore, at, false, null) != null;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return true; // unsure: treat it as claimed, so nothing lands in someone's base
+		}
+	}
 
 	private ClaimPlaceGuard(Plugin plugin, Object dataStore, Method getClaimAt, Method allowBuild,
 			Method getOwnerName, Method isAdminClaim) {
@@ -49,6 +60,7 @@ final class ClaimPlaceGuard implements Listener {
 		this.allowBuild = allowBuild;
 		this.getOwnerName = getOwnerName;
 		this.isAdminClaim = isAdminClaim;
+		instance = this;
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 	}
 

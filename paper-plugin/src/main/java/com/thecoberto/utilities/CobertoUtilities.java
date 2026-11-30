@@ -63,6 +63,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		new Leaderboard(this); // top players on Discord: money, kills, claims, playtime...
 		new BlackMarket(this); // the shady dealer who moves to a new spot every night
 		new FaceMoon(this); // some nights the moon is TheCoberto's face (a pack sent to Java players)
+		new com.thecoberto.utilities.events.WeeklyEvent(this, blocks); // a different event every week, plus the Faction Battle
 
 		getCommand("utilitiesgive").setExecutor(this);
 		getCommand("utilitiesgive").setTabCompleter(this);

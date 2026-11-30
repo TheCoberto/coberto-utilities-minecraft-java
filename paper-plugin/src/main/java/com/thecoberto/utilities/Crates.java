@@ -160,8 +160,18 @@ public final class Crates implements TabExecutor {
 
 	// ---------- Opening a crate ----------
 
+	/** Told about every opened crate (the weekly Crate Hunt counts them). Main thread. */
+	public static java.util.function.BiConsumer<Player, Block> onOpen;
+
 	private void open(Block block, Player player, CrateKind kind) {
 		Crate crate = crate(kind.key());
+		if (onOpen != null) {
+			try {
+				onOpen.accept(player, block);
+			} catch (RuntimeException e) {
+				Bukkit.getLogger().warning("Crates: the open listener failed: " + e);
+			}
+		}
 		Location center = SpecialBlocks.center(block);
 		block.setType(Material.AIR);
 		blocks.remove(block);
