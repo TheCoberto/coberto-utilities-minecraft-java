@@ -37,7 +37,7 @@ prizes: [3000, 1500, 750]
 
 webhook-name: "Kingdom Events"
 # A Discord role to ping when an event is announced and when it starts (role ID; empty: no ping).
-ping-role-id: ""
+ping-role-id: "1576759657924661520"   # @Events
 
 crate-hunt:
   crates: 12
