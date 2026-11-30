@@ -21,7 +21,7 @@ interface Host {
 	/**
 	 * Posts to the Event Updates thread in #events (updates-thread-id, set with /weeklyevent thread;
 	 * the channel itself if none is set): announcements, reminders, results, standings, crate drops.
-	 * The channel keeps the Event History board and the big moments (an event starting, the war's winner).
+	 * The channel itself only holds the Event History board, so the schedule never scrolls away.
 	 */
 	void update(String title, String text, int color, boolean ping);
 

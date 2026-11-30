@@ -212,7 +212,7 @@ final class FactionWar {
 		points.forEach(ControlPoint::reset);
 		host.lockFactions(true);
 		host.save();
-		host.discord("⚔️ The Faction War has begun!", howItWorks() + "\n\nIt ends **" + Weekly.when(battleEnd, host.zone())
+		host.update("⚔️ The Faction War has begun!", howItWorks() + "\n\nIt ends **" + Weekly.when(battleEnd, host.zone())
 				+ "**. Faction switching is locked until then.", 0xC0392B, true);
 		host.broadcast(Component.text("The Faction War has begun! ", NamedTextColor.RED)
 				.append(Component.text("Kills, money earned and Control Points all count until " + Weekly.when(battleEnd, host.zone())
@@ -226,7 +226,7 @@ final class FactionWar {
 		points.forEach(ControlPoint::reset);
 		Map<String, double[]> totals = factionTotals();
 		if (totals.isEmpty()) {
-			host.discord("🏁 Faction War: results", "No faction scored this time.", 0xF1C40F, false);
+			host.update("🏁 Faction War: results", "No faction scored this time.", 0xF1C40F, false);
 			host.history("⚔️ Faction War: no faction scored");
 			host.save();
 			return;
@@ -301,7 +301,7 @@ final class FactionWar {
 			tops.add(top);
 		}
 		String winner = ranked.get(0);
-		host.discord("🏁 Faction War: " + factionName.apply(winner) + " wins!", out.toString(), 0xF1C40F, false);
+		host.update("🏁 Faction War: " + factionName.apply(winner) + " wins!", out.toString(), 0xF1C40F, false);
 		host.broadcast(Component.text("The Faction War is over! " + factionName.apply(winner) + " wins!", NamedTextColor.GOLD));
 		for (String line : out.toString().split("\n")) {
 			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
