@@ -100,14 +100,14 @@ final class HourEvent {
 		if (!announced && now >= start - Math.max(1, settings().getInt("announce-hours-before", 24)) * 3600L) {
 			announced = true;
 			host.save();
-			host.discord("📅 " + title() + ": " + Weekly.when(start, host.zone()), howToPlay() + "\n\n🏆 " + prizeText(), 0x3498DB, true);
+			host.update("📅 " + title() + ": " + Weekly.when(start, host.zone()), howToPlay() + "\n\n🏆 " + prizeText(), 0x3498DB, true);
 			host.broadcast(Component.text("Coming up: " + title() + ", " + Weekly.when(start, host.zone()) + ". /event", NamedTextColor.YELLOW));
 		}
 		int remind = Math.max(1, settings().getInt("reminder-minutes-before", 15));
 		if (!reminded && now >= start - remind * 60L && now < start) {
 			reminded = true;
 			host.save();
-			host.discord("⏰ " + title() + " starts in " + remind + " minutes!", howToPlay(), 0xE67E22, false);
+			host.update("⏰ " + title() + " starts in " + remind + " minutes!", howToPlay(), 0xE67E22, false);
 			host.broadcast(Component.text(title() + " starts in " + remind + " minutes!", NamedTextColor.YELLOW));
 		}
 		if (now >= start) begin();
@@ -159,7 +159,7 @@ final class HourEvent {
 			out.append(medals[i]).append(" **").append(name).append("**: ").append(score(ranked.get(i).getValue()))
 					.append(prize > 0 ? " · " + Money.format(prize) : "").append('\n');
 		}
-		host.discord("🏁 " + title() + ": results", out.toString(), 0xF1C40F, false);
+		host.update("🏁 " + title() + ": results", out.toString(), 0xF1C40F, false);
 		host.broadcast(Component.text(title() + " is over!", NamedTextColor.GOLD));
 		for (String line : out.toString().split("\n")) {
 			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));

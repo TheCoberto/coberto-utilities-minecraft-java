@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.5
+- **Event Updates thread:** `Host.update()` posts to a thread of the #events webhook's channel (`updates-thread-id` in weekly-event-data.yml, set with `/weeklyevent thread <id>`, which posts a test message; `none` clears it; with none set, it posts in the channel as before). Moved there: Tournament/Race Night announcements, reminders and results, the daily Faction War standings, "Faction War is coming", crate drops and top crate hunters. Still in the channel (`Host.discord()`): the Event History board, an event starting, the Faction War beginning and its results.
+
 ## Paper 1.26.4
 - **Hall of Fame / Winner's Club hook:** when a weekly event ends, each winner is passed to the console command in `weekly-event.yml` `hall-of-fame.command` (default `winnersclub add {player} {event}`, run by the server's `halloffame.sk`): Tournament and Race Night 1st place, the top Crate Drop hunter, and everyone who helped the winning Faction War faction (event `Faction_War_<faction>`). `Host.champion()`.
 
