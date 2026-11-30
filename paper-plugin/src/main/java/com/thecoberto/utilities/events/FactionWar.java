@@ -1,0 +1,384 @@
+package com.thecoberto.utilities.events;
+
+import com.thecoberto.utilities.Money;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * The weekly Faction War. A cycle every week:
+ * <ol>
+ *   <li><b>Prep</b> (2 days by default): announced on Discord and in game; players can still switch
+ *       factions.</li>
+ *   <li><b>Battle</b> (the other 5 days): faction switching is locked, the three Control Points are
+ *       live the whole time, and three things count for each faction: <b>kills</b> of players from
+ *       other factions, <b>money earned</b> (balance going up while online), and <b>Control Point
+ *       time</b> (every second a faction holds a point, Fighters only to capture).</li>
+ *   <li><b>Results</b>: each category ranks the factions (3/2/1 points); the most points wins.
+ *       Every member who helped is paid by their faction's place, the top player in each
+ *       category gets a bonus, and it goes in the Event History. Then the next war's prep starts.</li>
+ * </ol>
+ * Points stay with the faction they were earned for. Main thread only.
+ */
+final class FactionWar {
+	enum Phase { PREP, BATTLE }
+
+	private static final String[] CATEGORIES = {"kills", "money", "hold"};
+	private static final String[] CATEGORY_NAMES = {"⚔️ Kills", "💰 Money earned", "🚩 Control Point time"};
+
+	private final Host host;
+	private final List<ControlPoint> points;
+	private final Function<Player, String> factionOf;
+	private final Function<String, String> factionName;
+
+	private Phase phase;
+	private long battleStart, battleEnd;
+	/** "name\tfaction" -> [kills, money, hold seconds]. */
+	private final Map<String, double[]> rows = new LinkedHashMap<>();
+	/** Faction -> seconds of points held (a point counts even with nobody standing on it). */
+	private final Map<String, Double> factionHold = new HashMap<>();
+	private final Map<UUID, Double> lastBalance = new HashMap<>();
+	private int ticks;
+
+	FactionWar(Host host, List<ControlPoint> points, Function<Player, String> factionOf, Function<String, String> factionName) {
+		this.host = host;
+		this.points = points;
+		this.factionOf = factionOf;
+		this.factionName = factionName;
+	}
+
+	boolean enabled() {
+		return host.settings("faction-war").getBoolean("enabled", true);
+	}
+
+	boolean battling() {
+		return phase == Phase.BATTLE;
+	}
+
+	private Weekly results() {
+		return Weekly.of(host.settings("faction-war"), "SATURDAY", "20:00", host.zone());
+	}
+
+	private long battleSeconds() {
+		int prep = Math.max(0, Math.min(6, host.settings("faction-war").getInt("prep-days", 2)));
+		return (7 - prep) * 24 * 3600L;
+	}
+
+	// ---------- the clock ----------
+
+	/** Every 30 seconds. */
+	void tick(long now) {
+		if (phase == Phase.BATTLE) sampleMoney();
+		if (!enabled()) return;
+		if (phase == null || now >= battleEnd + 3600) {
+			if (phase == Phase.BATTLE) endBattle();
+			announce(now);
+			return;
+		}
+		if (phase == Phase.PREP && now >= battleStart) startBattle();
+		else if (phase == Phase.BATTLE && now >= battleEnd) {
+			endBattle();
+			announce(now);
+		}
+	}
+
+	/** Announces the next war: prep now, battle from battleStart to battleEnd. */
+	void announce(long now) {
+		battleEnd = results().next(now);
+		battleStart = battleEnd - battleSeconds();
+		if (now >= battleStart) {
+			// Too late for a full battle this week: next week's.
+			battleEnd += 7 * 24 * 3600L;
+			battleStart += 7 * 24 * 3600L;
+		}
+		phase = Phase.PREP;
+		rows.clear();
+		factionHold.clear();
+		host.save();
+		host.discord("📣 Faction War is coming!",
+				"**Prep:** now until " + Weekly.when(battleStart, host.zone()) + ". Gear up, and switch factions now if you want: it locks when the battle starts.\n"
+						+ "**Battle:** " + Weekly.when(battleStart, host.zone()) + " to " + Weekly.when(battleEnd, host.zone()) + ".\n\n"
+						+ howItWorks() + "\n\n🏆 " + prizeText(), 0xE74C3C, true);
+		host.broadcast(Component.text("Faction War is coming! Battle starts " + Weekly.when(battleStart, host.zone())
+				+ ". Switch factions before then if you want. /event", NamedTextColor.YELLOW));
+	}
+
+	/** Staff: start the battle now (ends at the usual results time, at least an hour away). */
+	void startNow() {
+		long now = Instant.now().getEpochSecond();
+		if (phase == null) {
+			battleEnd = results().next(now);
+		}
+		battleStart = now;
+		if (battleEnd < now + 3600) battleEnd = now + 3600;
+		startBattle();
+	}
+
+	private void startBattle() {
+		phase = Phase.BATTLE;
+		rows.clear();
+		factionHold.clear();
+		lastBalance.clear();
+		for (Player p : Bukkit.getOnlinePlayers()) lastBalance.put(p.getUniqueId(), Money.get(p));
+		points.forEach(ControlPoint::reset);
+		host.lockFactions(true);
+		host.save();
+		host.discord("⚔️ The Faction War has begun!", howItWorks() + "\n\nIt ends **" + Weekly.when(battleEnd, host.zone())
+				+ "**. Faction switching is locked until then.", 0xC0392B, true);
+		host.broadcast(Component.text("The Faction War has begun! ", NamedTextColor.RED)
+				.append(Component.text("Kills, money earned and Control Points all count until " + Weekly.when(battleEnd, host.zone())
+						+ ". Faction switching is locked. /event", NamedTextColor.WHITE)));
+	}
+
+	/** Ends the battle: standings, rewards, history. */
+	void endBattle() {
+		phase = Phase.PREP;
+		host.lockFactions(false);
+		points.forEach(ControlPoint::reset);
+		Map<String, double[]> totals = factionTotals();
+		if (totals.isEmpty()) {
+			host.discord("🏁 Faction War: results", "No faction scored this time.", 0xF1C40F, false);
+			host.history("⚔️ Faction War: no faction scored");
+			host.save();
+			return;
+		}
+		// Placement points per category: 3 for the best, 2, 1.
+		Map<String, Integer> standing = new LinkedHashMap<>();
+		for (String f : totals.keySet()) standing.put(f, 0);
+		for (int c = 0; c < 3; c++) {
+			final int cat = c;
+			List<String> order = new ArrayList<>(totals.keySet());
+			order.sort((a, b) -> Double.compare(totals.get(b)[cat], totals.get(a)[cat]));
+			for (int i = 0; i < order.size() && i < 3; i++) {
+				if (totals.get(order.get(i))[cat] > 0) standing.merge(order.get(i), 3 - i, Integer::sum);
+			}
+		}
+		List<String> ranked = new ArrayList<>(standing.keySet());
+		ranked.sort((a, b) -> {
+			int byPoints = Integer.compare(standing.get(b), standing.get(a));
+			if (byPoints != 0) return byPoints;
+			double sa = totals.get(a)[0] + totals.get(a)[2] / 60 + totals.get(a)[1] / 1000;
+			double sb = totals.get(b)[0] + totals.get(b)[2] / 60 + totals.get(b)[1] / 1000;
+			return Double.compare(sb, sa); // tie-break: overall effort
+		});
+
+		StringBuilder out = new StringBuilder();
+		String[] medals = {"🥇", "🥈", "🥉"};
+		List<?> prizes = host.settings("faction-war").getList("place-prizes", List.of(2000, 1000, 500));
+		for (int i = 0; i < ranked.size() && i < 3; i++) {
+			String f = ranked.get(i);
+			double[] t = totals.get(f);
+			out.append(medals[i]).append(" **").append(factionName.apply(f)).append("** · ").append(standing.get(f)).append(" pts")
+					.append(" (").append(Math.round(t[0])).append(" kills, ").append(Money.format(t[1])).append(" earned, ")
+					.append(minutes(t[2])).append(" held)\n");
+		}
+		// Every helper paid by their faction's place (once per player, for the faction they helped).
+		int paid = 0;
+		for (Map.Entry<String, double[]> e : rows.entrySet()) {
+			String[] key = e.getKey().split("\t", 2);
+			double[] r = e.getValue();
+			if (r[0] + r[1] + r[2] <= 0) continue;
+			int place = ranked.indexOf(key[1]);
+			if (place < 0 || place >= prizes.size() || !(prizes.get(place) instanceof Number n)) continue;
+			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(key[0]);
+			if (p != null && n.doubleValue() > 0) {
+				Money.give(p, n.doubleValue());
+				paid++;
+			}
+		}
+		out.append("\n💵 ").append(paid).append(paid == 1 ? " player who helped was" : " players who helped were")
+				.append(" paid by their faction's place (").append(prizeAmounts()).append(").\n");
+		// Category bonuses.
+		double bonus = host.settings("faction-war").getDouble("category-bonus", 1500);
+		List<String> tops = new ArrayList<>();
+		for (int c = 0; c < 3; c++) {
+			Map<String, Double> perPlayer = new HashMap<>();
+			for (Map.Entry<String, double[]> e : rows.entrySet()) perPlayer.merge(e.getKey().split("\t", 2)[0], e.getValue()[c], Double::sum);
+			String top = null;
+			double best = 0;
+			for (Map.Entry<String, Double> e : perPlayer.entrySet()) {
+				if (e.getValue() > best) {
+					best = e.getValue();
+					top = e.getKey();
+				}
+			}
+			if (top == null) continue;
+			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(top);
+			if (p != null && bonus > 0) Money.give(p, bonus);
+			String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : minutes(best);
+			out.append("⭐ ").append(CATEGORY_NAMES[c]).append(": **").append(top).append("** (").append(amount).append(")")
+					.append(bonus > 0 ? " · +" + Money.format(bonus) : "").append('\n');
+			tops.add(top);
+		}
+		String winner = ranked.get(0);
+		host.discord("🏁 Faction War: " + factionName.apply(winner) + " wins!", out.toString(), 0xF1C40F, false);
+		host.broadcast(Component.text("The Faction War is over! " + factionName.apply(winner) + " wins!", NamedTextColor.GOLD));
+		for (String line : out.toString().split("\n")) {
+			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
+		}
+		host.history("⚔️ Faction War: 🥇 " + factionName.apply(winner) + (tops.isEmpty() ? "" : " · stars: " + String.join(", ", tops)));
+		host.save();
+	}
+
+
+	// ---------- scoring ----------
+
+	/** Every second during the battle: the Control Points. */
+	void pointTick() {
+		if (phase != Phase.BATTLE) return;
+		for (ControlPoint cp : points) {
+			String owner = cp.tick();
+			if (owner.isEmpty()) continue;
+			factionHold.merge(owner, 1.0, Double::sum);
+			for (String name : cp.inRing.getOrDefault(owner, List.of())) row(name, owner)[2] += 1;
+		}
+		if (++ticks % 30 == 0) host.save();
+	}
+
+	void kill(Player killer, Player victim) {
+		if (phase != Phase.BATTLE) return;
+		String a = factionOf.apply(killer), b = factionOf.apply(victim);
+		if (a.isEmpty() || b.isEmpty() || a.equals(b)) return;
+		row(killer.getName(), a)[0] += 1;
+		killer.sendActionBar(Component.text("+1 kill for " + factionName.apply(a) + " in the Faction War", NamedTextColor.GREEN));
+	}
+
+	private void sampleMoney() {
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			double now = Money.get(p);
+			Double before = lastBalance.put(p.getUniqueId(), now);
+			if (before == null || now <= before) continue;
+			String f = factionOf.apply(p);
+			if (!f.isEmpty()) row(p.getName(), f)[1] += now - before;
+		}
+	}
+
+	/** A player joined: count money from their current balance (none for offline earnings). */
+	void joined(Player p) {
+		lastBalance.put(p.getUniqueId(), Money.get(p));
+	}
+
+	/** Prize money paid by other events isn't "earned": look again after paying it. */
+	void resync() {
+		for (Player p : Bukkit.getOnlinePlayers()) lastBalance.put(p.getUniqueId(), Money.get(p));
+	}
+
+	private double[] row(String name, String faction) {
+		return rows.computeIfAbsent(name + "\t" + faction, k -> new double[3]);
+	}
+
+	/** Faction -> [kills, money, hold seconds]. */
+	Map<String, double[]> factionTotals() {
+		Map<String, double[]> totals = new LinkedHashMap<>();
+		for (Map.Entry<String, double[]> e : rows.entrySet()) {
+			double[] t = totals.computeIfAbsent(e.getKey().split("\t", 2)[1], k -> new double[3]);
+			t[0] += e.getValue()[0];
+			t[1] += e.getValue()[1];
+		}
+		factionHold.forEach((f, s) -> totals.computeIfAbsent(f, k -> new double[3])[2] = s);
+		return totals;
+	}
+
+	// ---------- text ----------
+
+	String howItWorks() {
+		StringBuilder pts = new StringBuilder();
+		for (ControlPoint cp : points) pts.append(pts.isEmpty() ? "" : ", ").append(cp.label());
+		return "Three things count for your faction:\n"
+				+ "⚔️ **Kills** of players from other factions\n"
+				+ "💰 **Money earned** (jobs, selling, shops)\n"
+				+ "🚩 **Control Point time**: every second your faction holds a point (" + pts + "). Fighters capture a point by outnumbering the others in its ring.\n"
+				+ "Each one ranks the factions (3, 2, 1 points). Most points wins.";
+	}
+
+	private String prizeAmounts() {
+		List<?> prizes = host.settings("faction-war").getList("place-prizes", List.of(2000, 1000, 500));
+		List<String> parts = new ArrayList<>();
+		for (Object o : prizes) if (o instanceof Number n) parts.add(Money.format(n.doubleValue()));
+		return String.join(" / ", parts);
+	}
+
+	String prizeText() {
+		return "Everyone who helps is paid by their faction's place: " + prizeAmounts() + ". The top player in each category gets "
+				+ Money.format(host.settings("faction-war").getDouble("category-bonus", 1500)) + " more.";
+	}
+
+	static String minutes(double seconds) {
+		long m = Math.round(seconds / 60);
+		return m >= 60 ? (m / 60) + "h " + (m % 60) + "m" : m + "m";
+	}
+
+	/** For /event. */
+	List<String> status() {
+		List<String> lines = new ArrayList<>();
+		if (!enabled()) {
+			lines.add("⚔️ Faction War: off");
+			return lines;
+		}
+		if (phase == Phase.BATTLE) {
+			lines.add("⚔️ Faction War: BATTLE until " + Weekly.when(battleEnd, host.zone()) + " (faction switching locked)");
+			factionTotals().forEach((f, t) -> lines.add("   " + factionName.apply(f) + ": " + Math.round(t[0]) + " kills, "
+					+ Money.format(t[1]) + " earned, " + minutes(t[2]) + " held"));
+			for (ControlPoint cp : points) lines.add("   🚩 " + cp.label() + ": " + (cp.owner().isEmpty() ? "neutral" : factionName.apply(cp.owner())));
+		} else if (phase == Phase.PREP) {
+			lines.add("⚔️ Faction War: prep. Battle starts " + Weekly.when(battleStart, host.zone()) + " (switch factions before then)");
+		}
+		return lines;
+	}
+
+	// ---------- saving ----------
+
+	void save(ConfigurationSection to) {
+		to.set("phase", phase == null ? null : phase.name());
+		to.set("battle-start", battleStart);
+		to.set("battle-end", battleEnd);
+		List<String> list = new ArrayList<>();
+		rows.forEach((k, r) -> list.add(r[0] + "\t" + r[1] + "\t" + r[2] + "\t" + k));
+		to.set("rows", list);
+		List<String> holds = new ArrayList<>();
+		factionHold.forEach((f, s) -> holds.add(s + "\t" + f));
+		to.set("hold", holds);
+		for (ControlPoint cp : points) to.set("owners." + cp.regionId(), cp.owner());
+	}
+
+	void load(ConfigurationSection from) {
+		if (from == null) return;
+		try {
+			phase = from.getString("phase") == null ? null : Phase.valueOf(from.getString("phase"));
+		} catch (IllegalArgumentException e) {
+			phase = null;
+		}
+		battleStart = from.getLong("battle-start");
+		battleEnd = from.getLong("battle-end");
+		rows.clear();
+		for (String line : from.getStringList("rows")) {
+			String[] p = line.split("\t", 4);
+			if (p.length < 4) continue;
+			try {
+				rows.put(p[3], new double[] {Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2])});
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		factionHold.clear();
+		for (String line : from.getStringList("hold")) {
+			String[] p = line.split("\t", 2);
+			try {
+				if (p.length == 2) factionHold.put(p[1], Double.parseDouble(p[0]));
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		for (ControlPoint cp : points) cp.owner(from.getString("owners." + cp.regionId(), ""));
+	}
+}

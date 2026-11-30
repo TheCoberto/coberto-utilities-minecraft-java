@@ -1,74 +1,80 @@
-# Weekly Event: a different event every week, picked at random (never last week's), run automatically.
-#  - The next event is picked as soon as one ends. 24 hours before it starts, it's announced on
-#    Discord and in game; 15 minutes before, a reminder; then the start, and the results at the end.
-#  - Prizes are paid automatically.
-#  - Alongside it, the week-long Faction Battle (kills one week, money earned the next) ends at
-#    each weekly event's start and pays the winning faction.
-#  - An Event History board on Discord (one message, edited) keeps the last 10 results.
+# Weekly Events: four systems, each on its own schedule, each can be turned on or off
+# (here, or /weeklyevent <war|crates|tournament|race> <on|off>). Everything posts to the #events
+# Discord channel (webhook) with the @Events ping, and an Event History board there keeps the
+# recent winners (one message, edited).
 #
-# Setup: make a Discord channel (like #events), add a webhook, then in the console:
-#   /weeklyevent webhook <URL>      then  /weeklyevent board  (posts the history board: pin it)
-#
-# Commands: /weeklyevent (everyone: what's next, live standings, the Faction Battle)
-#   Staff: start [type] | stop | skip | next <type> | points | rebuildpoint <name> | board | webhook <url> | reload
-#   Types: crate_hunt, minigame_tournament, race_night, control_point
-# Skript reports the scores: /weeklyevent win <player> <game> (minigames.sk, every win) and
-#   /weeklyevent time <player> <seconds> <game> (the race games, every finish).
+# Setup (console): /weeklyevent webhook <URL>, then /weeklyevent board (pin the board it posts).
+# Players: /event (aka /events, /weeklyevent): what's on, standings, what's next.
+# Staff: /weeklyevent <war|crates|tournament|race> <on|off|start|stop>, crates drop,
+#        points, rebuildpoint <name>, board, webhook <url>, reload
+# Skript reports scores: /weeklyevent win <player> <game> (minigames.sk) and
+#   /weeklyevent time <player> <seconds> <game> (the race games).
 
-enabled: true
-
-# When it runs (server time zone below).
-day: SATURDAY
-time: "20:00"
 timezone: America/New_York
-duration-minutes: 60
-announce-hours-before: 24
-reminder-minutes-before: 15
-
-# Random pick each week from these (never the same twice in a row).
-rotation:
-  - crate_hunt
-  - minigame_tournament
-  - race_night
-  - control_point
-
-# Top 3 in Crate Hunt, Minigame Tournament and Race Night.
-prizes: [3000, 1500, 750]
-
 webhook-name: "Kingdom Events"
-# A Discord role to ping when an event is announced and when it starts (role ID; empty: no ping).
+# Pinged when something is announced or starts (role ID; empty: no ping).
 ping-role-id: "1576759657924661520"   # @Events
 
-crate-hunt:
-  crates: 12
-  # Holiday Crates count double.
-  holiday-crates: 3
-  # Where crates are hidden: "world,x1,z1,x2,z2" boxes. Never inside a claim; on solid ground.
-  areas:
-    - "world,-150,-500,350,100"
+# ---------- Faction War: a week-long battle ----------
+# Results (and the next war's announcement) at day/time. Prep for prep-days after that (players can
+# switch factions), then the battle until the next results time (faction switching locked).
+# Scored on kills of other factions, money earned, and Control Point time; each category ranks the
+# factions 3/2/1, most points wins.
+faction-war:
+  enabled: true
+  day: SATURDAY
+  time: "20:00"
+  prep-days: 2
+  # Paid to every player who helped, by their faction's place (1st, 2nd, 3rd).
+  place-prizes: [2000, 1000, 500]
+  # The top player in each category (kills, money, Control Point time).
+  category-bonus: 1500
 
-# The minigame for a Minigame Tournament (names as the minigames report wins).
-tournament-games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena]
-
-# The race for a Race Night (best time wins).
-race-games: [Ice Boat Racing, Elytra Rings, Parkour Race]
-
+# The permanent Control Point arenas (live during the Faction War battle). Built once, protected all
+# year (no breaking, placing, explosions, fire or liquids). "Name|theme|world,x,z"; themes: oasis,
+# wild, fortress. Spots picked 2026-11-29 by a terrain scan: flat, dry, away from claims and regions.
 control-point:
-  # Permanent arenas, built once (the first start after they're added) and protected all year: no
-  # breaking, placing, explosions, fire or liquids. During a Control Point event they all go live.
-  # "Name|theme|world,x,z" (themes: oasis, wild, fortress). Spots picked 2026-11-29 by a terrain scan:
-  # flat, dry, away from claims and regions.
   points:
     - "Oasis Point|oasis|world,190,-530"
     - "Wild Point|wild|world,500,-200"
     - "Far Point|fortress|world,-580,-784"
-  # Seconds of standing on it (outnumbering other factions) to capture it. Fighters only.
+  # Seconds of outnumbering the other factions in the ring to capture a point. Fighters only.
   capture-seconds: 10
-  # Every online member of the faction with the most seconds held.
-  prize: 1000
 
-faction-battle:
-  # Every member of the winning faction who scored at least once.
-  reward: 1500
-  # The week's top player, whatever their faction.
-  top-player-bonus: 2500
+# ---------- Crate Drop: fresh crates every week ----------
+# Unopened crates from last week disappear and new ones are hidden around the world (solid ground,
+# never in a claim), in a ring from 150 to radius blocks around the center.
+# seasonal-crates by month: October Spooky, November half Spooky / half Holiday, December and
+# January Holiday, other months normal crates. Holiday and Spooky Crates count double.
+crate-drop:
+  enabled: true
+  day: SATURDAY
+  time: "20:00"
+  world: world
+  center-x: 110
+  center-z: -230
+  radius: 1500
+  crates: 6
+  seasonal-crates: 6
+
+# ---------- 1-hour weekly events ----------
+tournament:
+  enabled: true
+  day: WEDNESDAY
+  time: "20:00"
+  duration-minutes: 60
+  announce-hours-before: 24
+  reminder-minutes-before: 15
+  prizes: [3000, 1500, 750]
+  # One picked each week (names as the minigames report wins).
+  games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena]
+
+race-night:
+  enabled: true
+  day: FRIDAY
+  time: "20:00"
+  duration-minutes: 60
+  announce-hours-before: 24
+  reminder-minutes-before: 15
+  prizes: [3000, 1500, 750]
+  games: [Ice Boat Racing, Elytra Rings, Parkour Race]

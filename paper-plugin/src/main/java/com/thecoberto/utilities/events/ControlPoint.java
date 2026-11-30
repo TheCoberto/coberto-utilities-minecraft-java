@@ -198,15 +198,22 @@ final class ControlPoint {
 	// ---------- capturing ----------
 
 	/** Every second while a Control Point event runs. Returns the faction holding it, or "". */
+	/** Names of the Fighters in the ring on the last tick, by faction (hold time is credited to them). */
+	final Map<String, java.util.List<String>> inRing = new HashMap<>();
+
 	String tick() {
 		Map<String, Integer> present = new HashMap<>();
+		inRing.clear();
 		for (Player p : center.getWorld().getPlayers()) {
 			if (p.getGameMode() == GameMode.SPECTATOR || p.isDead() || !Pvp.isFighter(p)) continue; // Fighters only
 			Location l = p.getLocation();
 			double dx = l.getX() - center.getX(), dz = l.getZ() - center.getZ();
 			if (dx * dx + dz * dz > (RADIUS + 0.5) * (RADIUS + 0.5) || Math.abs(l.getY() - center.getY()) > 3) continue;
 			String f = factionOf.apply(p);
-			if (!f.isEmpty()) present.merge(f, 1, Integer::sum);
+			if (!f.isEmpty()) {
+				present.merge(f, 1, Integer::sum);
+				inRing.computeIfAbsent(f, k -> new java.util.ArrayList<>()).add(p.getName());
+			}
 		}
 		String leader = "";
 		int most = 0;

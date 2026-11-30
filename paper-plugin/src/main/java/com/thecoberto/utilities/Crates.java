@@ -41,6 +41,29 @@ public final class Crates implements TabExecutor {
 		@Override public Material defaultMaterial() { return material; }
 		@Override public boolean dropsItem() { return false; }
 		@Override public void use(Player player, Block block, boolean sneak) { instance.open(block, player, this); }
+
+		/** A Holiday Crate placed as a player head looks like a wrapped present (Bedrock sees it too, via Geyser). */
+		@Override
+		public void placed(Player player, Block block) {
+			if ("holiday_crate".equals(key)) presentTexture(block);
+		}
+	}
+
+	/** "Present (red)" from minecraft-heads.com (textures.minecraft.net hash). */
+	private static final String PRESENT_TEXTURE = "https://textures.minecraft.net/texture/bd72759dbfb3ad6cc04e13e3b3905bf4b2589a715c70d84627a716d73beb00f4";
+
+	static void presentTexture(Block block) {
+		if (!(block.getState() instanceof org.bukkit.block.Skull skull)) return;
+		try {
+			com.destroystokyo.paper.profile.PlayerProfile profile = Bukkit.createProfile(java.util.UUID.nameUUIDFromBytes("holiday_crate".getBytes()), "HolidayCrate");
+			org.bukkit.profile.PlayerTextures textures = profile.getTextures();
+			textures.setSkin(java.net.URI.create(PRESENT_TEXTURE).toURL());
+			profile.setTextures(textures);
+			skull.setPlayerProfile(profile);
+			skull.update(true, false);
+		} catch (Exception e) {
+			Bukkit.getLogger().warning("Crates: couldn't give the Holiday Crate its present look: " + e);
+		}
 	}
 
 	private static Crates instance;
@@ -76,7 +99,7 @@ public final class Crates implements TabExecutor {
 		for (CrateKind kind : List.of(
 				new CrateKind("crate", "Crate", NamedTextColor.GOLD, Particle.HAPPY_VILLAGER, Material.BARREL),
 				new CrateKind("spooky_crate", "Spooky Crate", NamedTextColor.DARK_PURPLE, Particle.SOUL, Material.CARVED_PUMPKIN),
-				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.SNOW_BLOCK))) {
+				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.PLAYER_HEAD))) {
 			kinds.put(kind.key(), kind);
 			blocks.register(kind);
 		}

@@ -1,0 +1,239 @@
+package com.thecoberto.utilities.events;
+
+import com.thecoberto.utilities.Money;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * A weekly 1-hour event at a set time: the Minigame Tournament (most wins of one minigame, picked
+ * each week) or Race Night (best time in one race, picked each week). Announced 24 hours before,
+ * a reminder 15 minutes before, then scored automatically (Skript reports wins and race times)
+ * and the top 3 paid. Main thread only.
+ */
+final class HourEvent {
+	enum Kind { TOURNAMENT, RACE }
+
+	final Kind kind;
+	/** Its section in weekly-event.yml ("tournament" or "race-night"). */
+	final String id;
+	private final Host host;
+	private String game = "";
+	private long start;
+	private boolean announced, reminded, running;
+	/** Player -> wins (tournament) or best seconds (race). */
+	private final Map<String, Double> scores = new LinkedHashMap<>();
+
+	HourEvent(Kind kind, String id, Host host) {
+		this.kind = kind;
+		this.id = id;
+		this.host = host;
+	}
+
+	private ConfigurationSection settings() {
+		return host.settings(id);
+	}
+
+	boolean enabled() {
+		return settings().getBoolean("enabled", true);
+	}
+
+	boolean running() {
+		return running;
+	}
+
+	private long duration() {
+		return Math.max(10, settings().getInt("duration-minutes", 60)) * 60L;
+	}
+
+	String title() {
+		return kind == Kind.TOURNAMENT ? "🏆 " + game + " Tournament" : "🏁 Race Night: " + game;
+	}
+
+	String howToPlay() {
+		return kind == Kind.TOURNAMENT
+				? "Play " + game + " (`/minigames`). Most wins in the hour takes the prize!"
+				: "Race " + game + " (`/minigames`). The fastest time in the hour wins!";
+	}
+
+	private String prizeText() {
+		List<String> parts = new ArrayList<>();
+		String[] places = {"1st", "2nd", "3rd"};
+		List<?> prizes = settings().getList("prizes", List.of(3000, 1500, 750));
+		for (int i = 0; i < prizes.size() && i < 3; i++) {
+			if (prizes.get(i) instanceof Number n) parts.add(places[i] + " " + Money.format(n.doubleValue()));
+		}
+		return "Prizes: " + String.join(", ", parts) + ".";
+	}
+
+	private String score(double v) {
+		if (kind == Kind.RACE) return String.format(Locale.US, "%.1fs", v);
+		long n = Math.round(v);
+		return n + (n == 1 ? " win" : " wins");
+	}
+
+	// ---------- the clock ----------
+
+	void tick(long now) {
+		if (running) {
+			if (now >= start + duration()) finish();
+			return;
+		}
+		if (!enabled()) return;
+		if (start == 0 || now > start + duration()) {
+			schedule(now);
+			return;
+		}
+		if (!announced && now >= start - Math.max(1, settings().getInt("announce-hours-before", 24)) * 3600L) {
+			announced = true;
+			host.save();
+			host.discord("📅 " + title() + ": " + Weekly.when(start, host.zone()), howToPlay() + "\n\n🏆 " + prizeText(), 0x3498DB, true);
+			host.broadcast(Component.text("Coming up: " + title() + ", " + Weekly.when(start, host.zone()) + ". /event", NamedTextColor.YELLOW));
+		}
+		int remind = Math.max(1, settings().getInt("reminder-minutes-before", 15));
+		if (!reminded && now >= start - remind * 60L && now < start) {
+			reminded = true;
+			host.save();
+			host.discord("⏰ " + title() + " starts in " + remind + " minutes!", howToPlay(), 0xE67E22, false);
+			host.broadcast(Component.text(title() + " starts in " + remind + " minutes!", NamedTextColor.YELLOW));
+		}
+		if (now >= start) begin();
+	}
+
+	private void schedule(long now) {
+		List<String> games = settings().getStringList("games");
+		game = games.isEmpty() ? "?" : games.get(ThreadLocalRandom.current().nextInt(games.size()));
+		start = Weekly.of(settings(), kind == Kind.TOURNAMENT ? "WEDNESDAY" : "FRIDAY", "20:00", host.zone()).next(now);
+		announced = reminded = running = false;
+		scores.clear();
+		host.save();
+	}
+
+	/** Staff: start it now (with this week's game, or a new one if none). */
+	void startNow() {
+		if (game.isEmpty() || start == 0) schedule(Instant.now().getEpochSecond());
+		start = Instant.now().getEpochSecond();
+		announced = reminded = true;
+		begin();
+	}
+
+	private void begin() {
+		running = true;
+		scores.clear();
+		host.save();
+		host.broadcast(Component.text(title() + " has started! ", NamedTextColor.GREEN).append(Component.text(howToPlay(), NamedTextColor.WHITE)));
+		Title t = Title.title(Component.text(title(), NamedTextColor.GOLD), Component.text("Starting now!", NamedTextColor.WHITE),
+				Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(4), Duration.ofSeconds(1)));
+		for (Player p : Bukkit.getOnlinePlayers()) p.showTitle(t);
+		host.discord("🎉 " + title() + " has started!", howToPlay() + "\nIt runs for **" + (duration() / 60) + " minutes**. Hop on!", 0x2ECC71, true);
+	}
+
+	/** Ends it: results, prizes, history. Also staff: stop. */
+	void finish() {
+		running = false;
+		List<Map.Entry<String, Double>> ranked = new ArrayList<>(scores.entrySet());
+		if (kind == Kind.RACE) ranked.sort(Map.Entry.comparingByValue());
+		else ranked.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+		List<?> prizes = settings().getList("prizes", List.of(3000, 1500, 750));
+		StringBuilder out = new StringBuilder();
+		String[] medals = {"🥇", "🥈", "🥉"};
+		if (ranked.isEmpty()) out.append("Nobody scored this time. Next week!");
+		for (int i = 0; i < ranked.size() && i < 3; i++) {
+			String name = ranked.get(i).getKey();
+			double prize = i < prizes.size() && prizes.get(i) instanceof Number n ? n.doubleValue() : 0;
+			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(name);
+			if (p != null && prize > 0) Money.give(p, prize);
+			out.append(medals[i]).append(" **").append(name).append("**: ").append(score(ranked.get(i).getValue()))
+					.append(prize > 0 ? " · " + Money.format(prize) : "").append('\n');
+		}
+		host.discord("🏁 " + title() + ": results", out.toString(), 0xF1C40F, false);
+		host.broadcast(Component.text(title() + " is over!", NamedTextColor.GOLD));
+		for (String line : out.toString().split("\n")) {
+			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
+		}
+		host.history(title() + ": " + (ranked.isEmpty() ? "nobody scored" : "🥇 " + ranked.get(0).getKey() + " (" + score(ranked.get(0).getValue()) + ")"));
+		schedule(Instant.now().getEpochSecond() + 60);
+	}
+
+	// ---------- scores (from Skript) ----------
+
+	/** A minigame win: counts in a tournament of that game. */
+	void win(String name, String wonGame) {
+		if (!running || kind != Kind.TOURNAMENT || !wonGame.replaceFirst("(?i)^the ", "").equalsIgnoreCase(game)) return;
+		scores.merge(name, 1.0, Double::sum);
+		host.save();
+		Player p = Bukkit.getPlayerExact(name);
+		if (p != null) p.sendActionBar(Component.text("+1 win in the " + game + " Tournament (" + score(scores.get(name)) + ")", NamedTextColor.GREEN));
+	}
+
+	/** A race finish: the best time counts in a Race Night of that race. */
+	void time(String name, double secs, String race) {
+		if (!running || kind != Kind.RACE || !race.replaceFirst("(?i)^the ", "").equalsIgnoreCase(game)) return;
+		Double best = scores.get(name);
+		if (best != null && secs >= best) return;
+		scores.put(name, secs);
+		host.save();
+		Player p = Bukkit.getPlayerExact(name);
+		if (p != null) p.sendActionBar(Component.text("New Race Night best: " + score(secs) + "!", NamedTextColor.GREEN));
+	}
+
+	List<String> status() {
+		List<String> lines = new ArrayList<>();
+		if (!enabled()) {
+			lines.add((kind == Kind.TOURNAMENT ? "🏆 Minigame Tournament" : "🏁 Race Night") + ": off");
+			return lines;
+		}
+		if (running) {
+			long left = Math.max(0, start + duration() - Instant.now().getEpochSecond()) / 60;
+			lines.add(title() + ": ON NOW, " + left + " minutes left. " + howToPlay());
+			List<Map.Entry<String, Double>> ranked = new ArrayList<>(scores.entrySet());
+			if (kind == Kind.RACE) ranked.sort(Map.Entry.comparingByValue());
+			else ranked.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+			for (int i = 0; i < ranked.size() && i < 5; i++) lines.add("   " + (i + 1) + ". " + ranked.get(i).getKey() + ": " + score(ranked.get(i).getValue()));
+		} else if (start > 0) {
+			lines.add(title() + ": " + Weekly.when(start, host.zone()));
+		}
+		return lines;
+	}
+
+	void save(ConfigurationSection to) {
+		to.set("game", game);
+		to.set("start", start);
+		to.set("announced", announced);
+		to.set("reminded", reminded);
+		to.set("running", running);
+		List<String> list = new ArrayList<>();
+		scores.forEach((n, s) -> list.add(s + "\t" + n));
+		to.set("scores", list);
+	}
+
+	void load(ConfigurationSection from) {
+		if (from == null) return;
+		game = from.getString("game", "");
+		start = from.getLong("start");
+		announced = from.getBoolean("announced");
+		reminded = from.getBoolean("reminded");
+		running = from.getBoolean("running");
+		scores.clear();
+		for (String line : from.getStringList("scores")) {
+			String[] p = line.split("\t", 2);
+			try {
+				if (p.length == 2) scores.put(p[1], Double.parseDouble(p[0]));
+			} catch (NumberFormatException ignored) {
+			}
+		}
+	}
+}

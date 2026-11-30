@@ -6,7 +6,7 @@
 blocks:
   crate: BARREL
   spooky_crate: CARVED_PUMPKIN
-  holiday_crate: SNOW_BLOCK
+  holiday_crate: PLAYER_HEAD
   music_selector: JUKEBOX
   prank_button: CRIMSON_BUTTON
   unbreakable_anvil: ANVIL
