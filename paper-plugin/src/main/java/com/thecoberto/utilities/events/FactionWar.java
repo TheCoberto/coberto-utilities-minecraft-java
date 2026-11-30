@@ -35,8 +35,8 @@ import java.util.function.Function;
 final class FactionWar {
 	enum Phase { PREP, BATTLE }
 
-	private static final String[] CATEGORIES = {"kills", "money", "hold"};
-	private static final String[] CATEGORY_NAMES = {"⚔️ Kills", "💰 Money earned", "🚩 Control Point time"};
+	private static final String[] CATEGORIES = {"kills", "money", "hold", "service"};
+	private static final String[] CATEGORY_NAMES = {"⚔️ Kills", "💰 Money earned", "🚩 Control Point time", "🛠️ Service"};
 
 	private final Host host;
 	private final List<ControlPoint> points;
@@ -49,6 +49,9 @@ final class FactionWar {
 	private int postedDay;
 	/** The last countdown second shown before the battle (so each number shows once). */
 	private long lastCount;
+	/** Hostile mobs counted per player today (for the daily Service cap). Not saved: a restart resets it. */
+	private final Map<java.util.UUID, Integer> mobKills = new HashMap<>();
+	private String mobDay = "";
 	/** "name\tfaction" -> [kills, money, hold seconds]. */
 	private final Map<String, double[]> rows = new LinkedHashMap<>();
 	/** Faction -> seconds of points held (a point counts even with nobody standing on it). */
@@ -117,10 +120,10 @@ final class FactionWar {
 				double[] t = totals.get(f);
 				out.append(medals[i]).append(" **").append(factionName.apply(f)).append("** · ").append(standing.get(f)).append(" pts")
 						.append(" (").append(Math.round(t[0])).append(" kills, ").append(Money.format(t[1])).append(" earned, ")
-						.append(minutes(t[2])).append(" held)\n");
+						.append(minutes(t[2])).append(" held, ").append(Math.round(t[3])).append(" service)\n");
 			}
 			out.append('\n');
-			for (int c = 0; c < 3; c++) {
+			for (int c = 0; c < CATEGORY_NAMES.length; c++) {
 				Map<String, Double> perPlayer = new HashMap<>();
 				for (Map.Entry<String, double[]> e : rows.entrySet()) perPlayer.merge(e.getKey().split("\t", 2)[0], e.getValue()[c], Double::sum);
 				String top = null;
@@ -132,7 +135,7 @@ final class FactionWar {
 					}
 				}
 				if (top == null) continue;
-				String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : minutes(best);
+				String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : c == 2 ? minutes(best) : Math.round(best) + " service";
 				out.append("⭐ ").append(CATEGORY_NAMES[c]).append(" leader: **").append(top).append("** (").append(amount).append(")\n");
 			}
 		}
@@ -153,7 +156,7 @@ final class FactionWar {
 	private static Map<String, Integer> placementPoints(Map<String, double[]> totals) {
 		Map<String, Integer> standing = new LinkedHashMap<>();
 		for (String f : totals.keySet()) standing.put(f, 0);
-		for (int c = 0; c < 3; c++) {
+		for (int c = 0; c < CATEGORY_NAMES.length; c++) {
 			final int cat = c;
 			List<String> order = new ArrayList<>(totals.keySet());
 			order.sort((a, b) -> Double.compare(totals.get(b)[cat], totals.get(a)[cat]));
@@ -170,8 +173,8 @@ final class FactionWar {
 		ranked.sort((a, b) -> {
 			int byPoints = Integer.compare(standing.get(b), standing.get(a));
 			if (byPoints != 0) return byPoints;
-			double sa = totals.get(a)[0] + totals.get(a)[2] / 60 + totals.get(a)[1] / 1000;
-			double sb = totals.get(b)[0] + totals.get(b)[2] / 60 + totals.get(b)[1] / 1000;
+			double sa = totals.get(a)[0] + totals.get(a)[2] / 60 + totals.get(a)[1] / 1000 + totals.get(a)[3] / 10;
+			double sb = totals.get(b)[0] + totals.get(b)[2] / 60 + totals.get(b)[1] / 1000 + totals.get(b)[3] / 10;
 			return Double.compare(sb, sa);
 		});
 		return ranked;
@@ -244,7 +247,7 @@ final class FactionWar {
 		// Placement points per category: 3 for the best, 2, 1.
 		Map<String, Integer> standing = new LinkedHashMap<>();
 		for (String f : totals.keySet()) standing.put(f, 0);
-		for (int c = 0; c < 3; c++) {
+		for (int c = 0; c < CATEGORY_NAMES.length; c++) {
 			final int cat = c;
 			List<String> order = new ArrayList<>(totals.keySet());
 			order.sort((a, b) -> Double.compare(totals.get(b)[cat], totals.get(a)[cat]));
@@ -256,8 +259,8 @@ final class FactionWar {
 		ranked.sort((a, b) -> {
 			int byPoints = Integer.compare(standing.get(b), standing.get(a));
 			if (byPoints != 0) return byPoints;
-			double sa = totals.get(a)[0] + totals.get(a)[2] / 60 + totals.get(a)[1] / 1000;
-			double sb = totals.get(b)[0] + totals.get(b)[2] / 60 + totals.get(b)[1] / 1000;
+			double sa = totals.get(a)[0] + totals.get(a)[2] / 60 + totals.get(a)[1] / 1000 + totals.get(a)[3] / 10;
+			double sb = totals.get(b)[0] + totals.get(b)[2] / 60 + totals.get(b)[1] / 1000 + totals.get(b)[3] / 10;
 			return Double.compare(sb, sa); // tie-break: overall effort
 		});
 
@@ -269,14 +272,14 @@ final class FactionWar {
 			double[] t = totals.get(f);
 			out.append(medals[i]).append(" **").append(factionName.apply(f)).append("** · ").append(standing.get(f)).append(" pts")
 					.append(" (").append(Math.round(t[0])).append(" kills, ").append(Money.format(t[1])).append(" earned, ")
-					.append(minutes(t[2])).append(" held)\n");
+					.append(minutes(t[2])).append(" held, ").append(Math.round(t[3])).append(" service)\n");
 		}
 		// Every helper paid by their faction's place (once per player, for the faction they helped).
 		int paid = 0;
 		for (Map.Entry<String, double[]> e : rows.entrySet()) {
 			String[] key = e.getKey().split("\t", 2);
 			double[] r = e.getValue();
-			if (r[0] + r[1] + r[2] <= 0) continue;
+			if (r[0] + r[1] + r[2] + r[3] <= 0) continue;
 			int place = ranked.indexOf(key[1]);
 			if (place == 0) host.champion(key[0], "Faction War " + factionName.apply(key[1])); // everyone who helped the winning faction
 			if (place < 0 || place >= prizes.size() || !(prizes.get(place) instanceof Number n)) continue;
@@ -291,7 +294,7 @@ final class FactionWar {
 		// Category bonuses.
 		double bonus = host.settings("faction-war").getDouble("category-bonus", 1500);
 		List<String> tops = new ArrayList<>();
-		for (int c = 0; c < 3; c++) {
+		for (int c = 0; c < CATEGORY_NAMES.length; c++) {
 			Map<String, Double> perPlayer = new HashMap<>();
 			for (Map.Entry<String, double[]> e : rows.entrySet()) perPlayer.merge(e.getKey().split("\t", 2)[0], e.getValue()[c], Double::sum);
 			String top = null;
@@ -305,7 +308,7 @@ final class FactionWar {
 			if (top == null) continue;
 			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(top);
 			if (p != null && bonus > 0) Money.give(p, bonus);
-			String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : minutes(best);
+			String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : c == 2 ? minutes(best) : Math.round(best) + " service";
 			out.append("⭐ ").append(CATEGORY_NAMES[c]).append(": **").append(top).append("** (").append(amount).append(")")
 					.append(bonus > 0 ? " · +" + Money.format(bonus) : "").append('\n');
 			tops.add(top);
@@ -358,6 +361,29 @@ final class FactionWar {
 		killer.sendActionBar(Component.text("+1 kill for " + factionName.apply(a) + " in the Faction War", NamedTextColor.GREEN));
 	}
 
+	/** Service points (anyone, Peaceful too): a Daily Bounty done (from Skript) or a hostile mob killed. */
+	void service(Player p, double points, String why) {
+		if (phase != Phase.BATTLE || points <= 0) return;
+		String f = factionOf.apply(p);
+		if (f.isEmpty()) return;
+		row(p.getName(), f)[3] += points;
+		p.sendActionBar(Component.text("+" + Math.round(points) + " service for " + factionName.apply(f) + " (" + why + ")", NamedTextColor.AQUA));
+	}
+
+	/** A hostile mob killed: 1 service point, at most mob-service-cap (100) a day per player; spawner mobs don't count. */
+	void mobKill(Player killer) {
+		if (phase != Phase.BATTLE) return;
+		String day = java.time.LocalDate.now(host.zone()).toString();
+		if (!day.equals(mobDay)) {
+			mobDay = day;
+			mobKills.clear();
+		}
+		int cap = host.settings("faction-war").getInt("mob-service-cap", 100);
+		int n = mobKills.merge(killer.getUniqueId(), 1, Integer::sum);
+		if (n > cap) return;
+		service(killer, 1, n == cap ? "daily mob limit reached" : "mob");
+	}
+
 	private void sampleMoney() {
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			double now = Money.get(p);
@@ -379,18 +405,19 @@ final class FactionWar {
 	}
 
 	private double[] row(String name, String faction) {
-		return rows.computeIfAbsent(name + "\t" + faction, k -> new double[3]);
+		return rows.computeIfAbsent(name + "\t" + faction, k -> new double[4]);
 	}
 
 	/** Faction -> [kills, money, hold seconds]. */
 	Map<String, double[]> factionTotals() {
 		Map<String, double[]> totals = new LinkedHashMap<>();
 		for (Map.Entry<String, double[]> e : rows.entrySet()) {
-			double[] t = totals.computeIfAbsent(e.getKey().split("\t", 2)[1], k -> new double[3]);
+			double[] t = totals.computeIfAbsent(e.getKey().split("\t", 2)[1], k -> new double[4]);
 			t[0] += e.getValue()[0];
 			t[1] += e.getValue()[1];
+			t[3] += e.getValue()[3];
 		}
-		factionHold.forEach((f, s) -> totals.computeIfAbsent(f, k -> new double[3])[2] = s);
+		factionHold.forEach((f, s) -> totals.computeIfAbsent(f, k -> new double[4])[2] = s);
 		return totals;
 	}
 
@@ -399,10 +426,11 @@ final class FactionWar {
 	String howItWorks() {
 		StringBuilder pts = new StringBuilder();
 		for (ControlPoint cp : points) pts.append(pts.isEmpty() ? "" : ", ").append(cp.label());
-		return "Three things count for your faction:\n"
+		return "Four things count for your faction:\n"
 				+ "⚔️ **Kills** of players from other factions\n"
 				+ "💰 **Money earned** (jobs, selling, shops)\n"
 				+ "🚩 **Control Point time**: every second your faction holds a point (" + pts + "). Fighters capture a point by outnumbering the others in its ring.\n"
+				+ "🛠️ **Service**: 10 per Daily Bounty done at The Oasis, 1 per hostile mob killed (up to 100 a day; not from spawners). Peaceful players can help here too!\n"
 				+ "Each one ranks the factions (3, 2, 1 points). Most points wins.";
 	}
 
@@ -433,7 +461,7 @@ final class FactionWar {
 		if (phase == Phase.BATTLE) {
 			lines.add("⚔️ Faction War: BATTLE until " + Weekly.when(battleEnd, host.zone()) + " (faction switching locked)");
 			factionTotals().forEach((f, t) -> lines.add("   " + factionName.apply(f) + ": " + Math.round(t[0]) + " kills, "
-					+ Money.format(t[1]) + " earned, " + minutes(t[2]) + " held"));
+					+ Money.format(t[1]) + " earned, " + minutes(t[2]) + " held, " + Math.round(t[3]) + " service"));
 			for (ControlPoint cp : points) lines.add("   🚩 " + cp.label() + ": " + (cp.owner().isEmpty() ? "neutral" : factionName.apply(cp.owner())));
 		} else if (phase == Phase.PREP) {
 			lines.add("⚔️ Faction War: prep. Battle starts " + Weekly.when(battleStart, host.zone()) + " (switch factions before then)");
@@ -451,6 +479,12 @@ final class FactionWar {
 		List<String> list = new ArrayList<>();
 		rows.forEach((k, r) -> list.add(r[0] + "\t" + r[1] + "\t" + r[2] + "\t" + k));
 		to.set("rows", list);
+		// Service is saved on its own so rows keep their old 3-number format.
+		List<String> service = new ArrayList<>();
+		rows.forEach((k, r) -> {
+			if (r[3] > 0) service.add(r[3] + "\t" + k);
+		});
+		to.set("service", service);
 		List<String> holds = new ArrayList<>();
 		factionHold.forEach((f, s) -> holds.add(s + "\t" + f));
 		to.set("hold", holds);
@@ -472,7 +506,14 @@ final class FactionWar {
 			String[] p = line.split("\t", 4);
 			if (p.length < 4) continue;
 			try {
-				rows.put(p[3], new double[] {Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2])});
+				rows.put(p[3], new double[] {Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]), 0});
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		for (String line : from.getStringList("service")) {
+			String[] p = line.split("\t", 2);
+			try {
+				if (p.length == 2) rows.computeIfAbsent(p[1], k -> new double[4])[3] = Double.parseDouble(p[0]);
 			} catch (NumberFormatException ignored) {
 			}
 		}

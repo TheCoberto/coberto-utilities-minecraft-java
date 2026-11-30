@@ -349,6 +349,15 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		if (killer != null && !killer.equals(victim)) war.kill(killer, victim);
 	}
 
+	/** A hostile mob killed by a player: Faction War Service (not mobs from spawners). */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onMobDeath(org.bukkit.event.entity.EntityDeathEvent event) {
+		if (!(event.getEntity() instanceof org.bukkit.entity.Enemy) || event.getEntity() instanceof Player) return;
+		Player killer = event.getEntity().getKiller();
+		if (killer == null || event.getEntity().fromMobSpawner()) return;
+		war.mobKill(killer);
+	}
+
 	@EventHandler
 	public void onJoin(PlayerJoinEvent event) {
 		Player p = event.getPlayer();
@@ -383,6 +392,15 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			case "win" -> {
 				// From Skript (console): a minigame win.
 				if (admin && args.length >= 3) tournament.win(args[1], String.join(" ", List.of(args).subList(2, args.length)));
+			}
+			case "service" -> {
+				// From Skript (console): /weeklyevent service <player> <points> <why...> (a Daily Bounty done: 10).
+				if (!admin || args.length < 3) return true;
+				Player p = Bukkit.getPlayerExact(args[1]);
+				try {
+					if (p != null) war.service(p, Double.parseDouble(args[2]), args.length > 3 ? String.join(" ", List.of(args).subList(3, args.length)) : "service");
+				} catch (NumberFormatException ignored) {
+				}
 			}
 			case "time" -> {
 				// From Skript (console): a race finish.

@@ -3,6 +3,7 @@
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
 ## Paper 1.26.6
+- **Faction War: fourth category, Service** (so Peaceful players can help): 10 per Daily Bounty (Skript: `/weeklyevent service <player> <points> <why>`, from oasis.sk) and 1 per hostile mob killed (`org.bukkit.entity.Enemy`, not from spawners), capped at `faction-war.mob-service-cap` (100) mobs a day per player. Ranked 3/2/1 like the others, with a category bonus; shown in standings, /event, results, the how-it-works text. Saved as its own `war.service` list ("points<tab>player<tab>faction"), so old `war.rows` load unchanged.
 - **Faction War countdown:** "begins in 60 seconds" in chat, then a 10-to-1 title countdown with a pling each second; the battle now starts on the exact second (the countdown runs on the 1-second Control Point timer, which also starts the battle; the main tick is only every 30 s).
 - **On-screen title and sound for every weekly event moment** (`Host.fanfare()`, for everyone online). Faction War (raid horn): announced, battle begins, daily standings (now also listed in chat), winner or no score. Tournament / Race Night: announced (pling), 15-minute reminder (pling), start (bell), results with the winner (challenge-complete toast). Crate Drop: new crates (level-up).
 
