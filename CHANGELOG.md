@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.4
+- **Hall of Fame / Winner's Club hook:** when a weekly event ends, each winner is passed to the console command in `weekly-event.yml` `hall-of-fame.command` (default `winnersclub add {player} {event}`, run by the server's `halloffame.sk`): Tournament and Race Night 1st place, the top Crate Drop hunter, and everyone who helped the winning Faction War faction (event `Faction_War_<faction>`). `Host.champion()`.
+
 ## Paper 1.26.2
 - The Event History board on Discord keeps its "Coming up" part current (crates still hidden, Faction War standings, who holds each Control Point): it's checked every 2 minutes and edited only when something changed. Before, it only updated when an event finished, so it showed "0 crates still hidden" after a drop.
 

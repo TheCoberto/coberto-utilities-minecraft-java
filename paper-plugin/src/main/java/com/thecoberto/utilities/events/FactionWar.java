@@ -268,6 +268,7 @@ final class FactionWar {
 			double[] r = e.getValue();
 			if (r[0] + r[1] + r[2] <= 0) continue;
 			int place = ranked.indexOf(key[1]);
+			if (place == 0) host.champion(key[0], "Faction War " + factionName.apply(key[1])); // everyone who helped the winning faction
 			if (place < 0 || place >= prizes.size() || !(prizes.get(place) instanceof Number n)) continue;
 			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(key[0]);
 			if (p != null && n.doubleValue() > 0) {
