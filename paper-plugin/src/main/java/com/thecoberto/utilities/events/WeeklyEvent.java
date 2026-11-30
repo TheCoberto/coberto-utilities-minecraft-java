@@ -117,6 +117,8 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		plugin.getCommand("weeklyevent").setExecutor(this);
 		plugin.getCommand("weeklyevent").setTabCompleter(this);
 		Crates.onOpen = this::onCrateOpen;
+		// Faction switching was locked by an event that's no longer running (a restart mid-event): unlock.
+		if (!running && data.getBoolean("factions-locked")) lockFactions(false);
 		// Once the worlds are loaded: build any Control Point arena that hasn't been built yet.
 		Bukkit.getScheduler().runTaskLater(plugin, this::buildMissingPoints, 20L * 15);
 		Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L * 20, 20L * 30);
@@ -302,6 +304,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		scores.clear();
 		save();
 		if (type == Type.CRATE_HUNT) placeCrates();
+		if (type == Type.CONTROL_POINT) lockFactions(true);
 		if (type == Type.CONTROL_POINT) points.forEach(ControlPoint::reset);
 		Component msg = prefix().append(Component.text(title() + " has started! ", NamedTextColor.GREEN))
 				.append(Component.text(howToPlay(), NamedTextColor.WHITE));
@@ -316,6 +319,7 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 		running = false;
 		if (type == Type.CRATE_HUNT) clearCrates();
 		if (type == Type.CONTROL_POINT) points.forEach(ControlPoint::reset);
+		lockFactions(false);
 		List<Map.Entry<String, Double>> ranked = ranked();
 		StringBuilder results = new StringBuilder();
 		List<Double> prizes = new ArrayList<>();
@@ -647,6 +651,22 @@ public final class WeeklyEvent implements TabExecutor, Listener {
 	}
 
 	// ---------------------------------------------------------------- factions
+
+	/**
+	 * Locks (or unlocks) faction switching during a faction event, so nobody hops to the winning side:
+	 * takes factions.select off the LuckPerms default group (the faction menus need it; see
+	 * faction_change.sk). Remembered in weekly-event-data.yml so a restart mid-event unlocks it.
+	 */
+	private void lockFactions(boolean lock) {
+		if (lock == data.getBoolean("factions-locked")) return;
+		Bukkit.dispatchCommand(Bukkit.getConsoleSender(), lock
+				? "lp group default permission unset factions.select"
+				: "lp group default permission set factions.select true");
+		data.set("factions-locked", lock);
+		save();
+		if (lock) Bukkit.broadcast(prefix().append(Component.text("Faction switching is locked until the event ends.", NamedTextColor.GRAY)));
+		else Bukkit.broadcast(prefix().append(Component.text("Faction switching is open again.", NamedTextColor.GRAY)));
+	}
 
 	/** Kills count for the week-long Faction Battle (kills weeks). */
 	@EventHandler(priority = EventPriority.MONITOR)

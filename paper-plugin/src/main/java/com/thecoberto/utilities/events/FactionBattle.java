@@ -30,7 +30,11 @@ final class FactionBattle {
 
 	private final Function<Player, String> factionOf;
 	Mode mode = Mode.KILLS;
-	/** Player name -> [faction, amount]. */
+	/**
+	 * "name	faction" -> [faction, amount, name]. Keyed by both, so points stay with the faction they
+	 * were earned for: switching mid-week doesn't carry them over, and only work done for the winning
+	 * faction is rewarded.
+	 */
 	private final Map<String, Object[]> players = new LinkedHashMap<>();
 	/** Last balance seen per online player, for counting money earned. */
 	private final Map<UUID, Double> lastBalance = new HashMap<>();
@@ -87,8 +91,7 @@ final class FactionBattle {
 	}
 
 	private void add(String name, String faction, double amount) {
-		Object[] row = players.computeIfAbsent(name, k -> new Object[] {faction, 0.0});
-		row[0] = faction;
+		Object[] row = players.computeIfAbsent(name + "	" + faction, k -> new Object[] {faction, 0.0, name});
 		row[1] = (double) row[1] + amount;
 	}
 
@@ -119,16 +122,20 @@ final class FactionBattle {
 					.append(amount(ranked.get(i).getValue())).append('\n');
 		}
 		int paid = 0;
+		Map<String, Double> perPlayer = new HashMap<>();
+		for (Object[] row : players.values()) perPlayer.merge((String) row[2], (double) row[1], Double::sum);
 		String top = null;
 		double topAmount = -1;
-		for (Map.Entry<String, Object[]> e : players.entrySet()) {
-			double amount = (double) e.getValue()[1];
-			if (amount > topAmount) {
-				topAmount = amount;
+		for (Map.Entry<String, Double> e : perPlayer.entrySet()) {
+			if (e.getValue() > topAmount) {
+				topAmount = e.getValue();
 				top = e.getKey();
 			}
-			if (!winner.equals(e.getValue()[0]) || amount <= 0) continue;
-			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(e.getKey());
+		}
+		for (Object[] row : players.values()) {
+			double amount = (double) row[1];
+			if (!winner.equals(row[0]) || amount <= 0) continue;
+			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached((String) row[2]);
 			if (p != null) {
 				Money.give(p, reward);
 				paid++;
@@ -151,7 +158,7 @@ final class FactionBattle {
 		to.set("mode", mode.name());
 		// A list: Bedrock names start with "." which YAML paths can't hold.
 		List<String> list = new ArrayList<>();
-		players.forEach((name, row) -> list.add(row[1] + "\t" + row[0] + "\t" + name));
+		players.values().forEach(row -> list.add(row[1] + "\t" + row[0] + "\t" + row[2]));
 		to.set("players", list);
 	}
 
@@ -165,7 +172,7 @@ final class FactionBattle {
 		for (String line : from.getStringList("players")) {
 			String[] p = line.split("\t", 3);
 			try {
-				if (p.length == 3) players.put(p[2], new Object[] {p[1], Double.parseDouble(p[0])});
+				if (p.length == 3) players.put(p[2] + "	" + p[1], new Object[] {p[1], Double.parseDouble(p[0]), p[2]});
 			} catch (NumberFormatException ignored) {
 			}
 		}
