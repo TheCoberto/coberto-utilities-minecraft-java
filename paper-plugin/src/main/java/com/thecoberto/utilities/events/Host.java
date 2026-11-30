@@ -25,6 +25,9 @@ interface Host {
 	 */
 	void update(String title, String text, int color, boolean ping);
 
+	/** An on-screen title and a sound for everyone online (sound: a key like "event.raid.horn"). */
+	void fanfare(String title, net.kyori.adventure.text.format.TextColor color, String subtitle, String sound);
+
 	/** A chat line to everyone, with the [Weekly Event] prefix. */
 	void broadcast(Component message);
 

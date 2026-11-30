@@ -92,6 +92,7 @@ final class CrateDrop {
 				+ host.settings("crate-drop").getInt("radius", 1500) + " blocks from The Oasis. Find them before anyone else does!\n"
 				+ "Unopened crates disappear at the next drop: " + Weekly.when(nextDrop, host.zone()) + ".", 0xE67E22, true);
 		host.broadcast(Component.text(count + " new crates have dropped around the world! Go find them.", NamedTextColor.GOLD));
+		host.fanfare("🎁 Crates Dropped!", NamedTextColor.GOLD, count + " crates are hidden around the world", "entity.player.levelup");
 	}
 
 	private void clear() {
