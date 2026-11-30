@@ -80,6 +80,7 @@ final class CrateDrop {
 						.append(ranked.get(i).getValue() == 1 ? " crate" : " crates").append('\n');
 			}
 			host.discord("🎁 Last week's top crate hunters", out.toString(), 0xE67E22, false);
+			host.champion(ranked.get(0).getKey(), "Crate Drop");
 			host.history("🎁 Crate Drop: 🥇 " + ranked.get(0).getKey() + " (" + ranked.get(0).getValue() + ")");
 		}
 		finders.clear();

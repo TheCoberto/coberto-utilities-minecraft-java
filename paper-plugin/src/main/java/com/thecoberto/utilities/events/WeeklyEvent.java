@@ -173,6 +173,14 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	}
 
 	@Override
+	public void champion(String player, String event) {
+		String cmd = settings("hall-of-fame").getString("command", "winnersclub add {player} {event}");
+		if (cmd == null || cmd.isBlank() || player == null || !player.matches("[A-Za-z0-9_.]{1,16}")) return;
+		String label = event.replaceAll("[^A-Za-z0-9 ]", "").trim().replace(' ', '_');
+		Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("{player}", player).replace("{event}", label));
+	}
+
+	@Override
 	public void history(String line) {
 		List<String> history = new ArrayList<>(data.getStringList("history"));
 		String date = ZonedDateTime.now(zone()).format(DateTimeFormatter.ofPattern("MMM d", Locale.US));

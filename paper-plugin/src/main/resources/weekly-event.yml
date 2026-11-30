@@ -78,3 +78,11 @@ race-night:
   reminder-minutes-before: 15
   prizes: [3000, 1500, 750]
   games: [Ice Boat Racing, Elytra Rings, Parkour Race]
+
+# Hall of Fame and Winner's Club (halloffame.sk): when an event ends, each winner is added with
+# this console command: Tournament and Race Night 1st place and the top Crate Drop hunter (in the
+# club for good), and everyone who helped the winning Faction War faction ({event} is
+# "Faction_War_<faction>": in the club until the next war's champions replace them).
+# {player} and {event} are filled in. Empty turns it off.
+hall-of-fame:
+  command: 'winnersclub add {player} {event}'

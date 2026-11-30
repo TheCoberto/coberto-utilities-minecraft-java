@@ -164,6 +164,7 @@ final class HourEvent {
 		for (String line : out.toString().split("\n")) {
 			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
 		}
+		if (!ranked.isEmpty()) host.champion(ranked.get(0).getKey(), title());
 		host.history(title() + ": " + (ranked.isEmpty() ? "nobody scored" : "🥇 " + ranked.get(0).getKey() + " (" + score(ranked.get(0).getValue()) + ")"));
 		schedule(Instant.now().getEpochSecond() + 60);
 	}

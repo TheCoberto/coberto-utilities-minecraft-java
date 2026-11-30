@@ -24,6 +24,9 @@ interface Host {
 	/** Adds a line to the Event History (and refreshes the Discord board). */
 	void history(String line);
 
+	/** An event winner joins the Winner's Club and the Hall of Fame: runs hall-of-fame.command from the console. */
+	void champion(String player, String event);
+
 	/** Saves weekly-event-data.yml. */
 	void save();
 
