@@ -130,6 +130,10 @@ final class CrateDrop {
 			// Spread out: a random spot in a ring at least 150 blocks from The Oasis.
 			double angle = random.nextDouble() * Math.PI * 2, dist = 150 + random.nextDouble() * (radius - 150);
 			int x = cx + (int) (Math.cos(angle) * dist), z = cz + (int) (Math.sin(angle) * dist);
+			// Only land that's been explored (generated): looking up the ground in a new chunk generates it
+			// on the spot, and placing a block in a half-made chunk crashed (Paper 26.3).
+			if (!world.isChunkGenerated(x >> 4, z >> 4)) continue;
+			world.getChunkAt(x >> 4, z >> 4).load(false);
 			Block top = world.getHighestBlockAt(x, z);
 			Material m = top.getType();
 			if (!m.isSolid() || Tag.LEAVES.isTagged(m) || Tag.ICE.isTagged(m) || m.name().contains("GLASS")) continue;

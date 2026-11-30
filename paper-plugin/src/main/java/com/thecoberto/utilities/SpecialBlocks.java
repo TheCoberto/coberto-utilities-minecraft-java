@@ -196,7 +196,7 @@ public final class SpecialBlocks implements Listener {
 
 	/** Puts a special block at a spot without a player (staff: /utilitiesplace). */
 	public void placeAt(Kind kind, Block block) {
-		block.setType(material(kind));
+		block.setType(material(kind), false); // no physics: neighbours aren't updated (a fresh chunk crashed)
 		placed.put(key(block), kind.id());
 		save();
 		kind.placed(null, block);

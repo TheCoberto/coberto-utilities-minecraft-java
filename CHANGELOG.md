@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.1
+- Fixed: `/weeklyevent crates drop` (and the weekly Crate Drop) failed with an error inside block placing. Some random spots were in chunks nobody had explored: looking up the ground generated the chunk on the spot, and placing a crate in the half-made chunk crashed. Crates now only go in land that's already generated (reachable by players anyway), and special blocks are placed without neighbour updates.
+
 ## Paper 1.26.0
 - **Weekly events** (new `events` package, weekly-event.yml, `/weeklyevent` aka `/event`): four systems, each on its own schedule and each turned on or off with `/weeklyevent <war|crates|tournament|race> on|off`. All post to the #events webhook (@Events ping) and keep an Event History board there (one edited message).
 - **Faction War** (`FactionWar`): weekly. Announced at the results time (Saturday 8 PM), 2 days of prep (switching allowed), then the battle until the next results time with faction switching locked (LuckPerms `factions.select`, unlocked again on start if a restart interrupted it). Scored on kills of other factions, money earned (balance going up while online) and seconds holding Control Points; each category ranks the factions 3/2/1. Every player who helped is paid by their faction's place, and the top player in each category gets a bonus. Points stay with the faction they were earned for.
