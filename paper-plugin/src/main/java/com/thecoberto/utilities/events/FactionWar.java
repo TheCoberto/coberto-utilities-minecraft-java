@@ -47,6 +47,8 @@ final class FactionWar {
 	private long battleStart, battleEnd;
 	/** The last battle day whose standings went to Discord (1 = a day in). */
 	private int postedDay;
+	/** The last countdown second shown before the battle (so each number shows once). */
+	private long lastCount;
 	/** "name\tfaction" -> [kills, money, hold seconds]. */
 	private final Map<String, double[]> rows = new LinkedHashMap<>();
 	/** Faction -> seconds of points held (a point counts even with nobody standing on it). */
@@ -324,6 +326,20 @@ final class FactionWar {
 
 	/** Every second during the battle: the Control Points. */
 	void pointTick() {
+		// Countdown to the battle (this runs every second; tick() only every 30), then start it on the dot.
+		if (phase == Phase.PREP && enabled()) {
+			long left = battleStart - java.time.Instant.now().getEpochSecond();
+			if (left <= 0) {
+				startBattle();
+				return;
+			}
+			if (left != lastCount && (left == 60 || left <= 10)) {
+				lastCount = left;
+				if (left == 60 || left == 10) host.broadcast(Component.text("The Faction War begins in " + left + " seconds!", NamedTextColor.RED));
+				if (left <= 10) host.fanfare(String.valueOf(left), NamedTextColor.RED, "The Faction War begins...", "block.note_block.pling");
+			}
+			return;
+		}
 		if (phase != Phase.BATTLE) return;
 		for (ControlPoint cp : points) {
 			String owner = cp.tick();
