@@ -79,7 +79,7 @@ final class CrateDrop {
 				out.append(medals[i]).append(" **").append(ranked.get(i).getKey()).append("**: ").append(ranked.get(i).getValue())
 						.append(ranked.get(i).getValue() == 1 ? " crate" : " crates").append('\n');
 			}
-			host.discord("🎁 Last week's top crate hunters", out.toString(), 0xE67E22, false);
+			host.update("🎁 Last week's top crate hunters", out.toString(), 0xE67E22, false);
 			host.champion(ranked.get(0).getKey(), "Crate Drop");
 			host.history("🎁 Crate Drop: 🥇 " + ranked.get(0).getKey() + " (" + ranked.get(0).getValue() + ")");
 		}
@@ -88,7 +88,7 @@ final class CrateDrop {
 		int count = place();
 		nextDrop = schedule().next(now);
 		host.save();
-		host.discord("🎁 New crates have dropped!", count + " fresh crates (Holiday and Spooky Crates count double) are hidden around the world, up to about "
+		host.update("🎁 New crates have dropped!", count + " fresh crates (Holiday and Spooky Crates count double) are hidden around the world, up to about "
 				+ host.settings("crate-drop").getInt("radius", 1500) + " blocks from The Oasis. Find them before anyone else does!\n"
 				+ "Unopened crates disappear at the next drop: " + Weekly.when(nextDrop, host.zone()) + ".", 0xE67E22, true);
 		host.broadcast(Component.text(count + " new crates have dropped around the world! Go find them.", NamedTextColor.GOLD));

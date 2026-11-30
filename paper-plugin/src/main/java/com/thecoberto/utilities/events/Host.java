@@ -18,6 +18,13 @@ interface Host {
 	/** Posts to the #events webhook (off the main thread). ping: mention the @Events role. */
 	void discord(String title, String text, int color, boolean ping);
 
+	/**
+	 * Posts to the Event Updates thread in #events (updates-thread-id, set with /weeklyevent thread;
+	 * the channel itself if none is set): announcements, reminders, results, standings, crate drops.
+	 * The channel keeps the Event History board and the big moments (an event starting, the war's winner).
+	 */
+	void update(String title, String text, int color, boolean ping);
+
 	/** A chat line to everyone, with the [Weekly Event] prefix. */
 	void broadcast(Component message);
 

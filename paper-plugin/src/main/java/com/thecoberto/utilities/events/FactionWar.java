@@ -139,7 +139,7 @@ final class FactionWar {
 				.append(cp.owner().isEmpty() ? "neutral" : factionName.apply(cp.owner()));
 		if (!cps.isEmpty()) out.append("\n🚩 ").append(cps).append('\n');
 		out.append("\nThe battle ends **").append(Weekly.when(battleEnd, host.zone())).append("**.");
-		host.discord("📊 Faction War: day " + day + " standings", out.toString(), 0xE67E22, false);
+		host.update("📊 Faction War: day " + day + " standings", out.toString(), 0xE67E22, false);
 	}
 
 	/** Placement points per category: 3 for the best, 2, 1 (only for a faction that scored in it). */
@@ -183,7 +183,7 @@ final class FactionWar {
 		rows.clear();
 		factionHold.clear();
 		host.save();
-		host.discord("📣 Faction War is coming!",
+		host.update("📣 Faction War is coming!",
 				"**Prep:** now until " + Weekly.when(battleStart, host.zone()) + ". Gear up, and switch factions now if you want: it locks when the battle starts.\n"
 						+ "**Battle:** " + Weekly.when(battleStart, host.zone()) + " to " + Weekly.when(battleEnd, host.zone()) + ".\n\n"
 						+ howItWorks() + "\n\n🏆 " + prizeText(), 0xE74C3C, true);

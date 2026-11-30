@@ -147,6 +147,16 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 
 	@Override
 	public void discord(String heading, String text, int color, boolean ping) {
+		post(heading, text, color, ping, null);
+	}
+
+	@Override
+	public void update(String heading, String text, int color, boolean ping) {
+		post(heading, text, color, ping, data.getString("updates-thread-id", ""));
+	}
+
+	/** Posts an embed to the #events webhook: the channel, or a thread of it (threadId blank: the channel). */
+	private void post(String heading, String text, int color, boolean ping, String threadId) {
 		String url = data.getString("webhook-url", "");
 		if (!Webhook.looksValid(url)) return;
 		String role = settings.getString("ping-role-id", "");
@@ -163,7 +173,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		String json = Json.write(body);
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			try {
-				Webhook.Result r = new Webhook(url).post(json, null);
+				Webhook.Result r = new Webhook(url).post(json, threadId);
 				if (!r.ok()) plugin.getLogger().warning("Weekly Event: Discord said " + r.status() + ": " + r.body());
 			} catch (Exception e) {
 				plugin.getLogger().warning("Weekly Event: couldn't reach Discord: " + e);
@@ -406,6 +416,18 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				save();
 				sender.sendMessage(Component.text("Webhook saved.", NamedTextColor.GREEN));
 			}
+			case "thread" -> {
+				// The Event Updates thread in the webhook's channel: routine posts go there (Host.update).
+				if (!admin || args.length < 2 || !(args[1].matches("\\d{15,25}") || args[1].equalsIgnoreCase("none"))) {
+					Msg.error(sender, "Usage: /weeklyevent thread <thread ID> (or none to post everything in the channel)");
+					return true;
+				}
+				boolean none = args[1].equalsIgnoreCase("none");
+				data.set("updates-thread-id", none ? null : args[1]);
+				save();
+				if (!none) update("📢 Event updates post here", "Reminders, results, daily Faction War standings and crate drops will show up in this thread. Follow it to get them!", 0x3498DB, false);
+				sender.sendMessage(Component.text(none ? "Event updates now post in the channel." : "Event updates now post in thread " + args[1] + " (a test message was sent there).", NamedTextColor.GREEN));
+			}
 			case "board" -> {
 				if (!admin) return true;
 				data.set("board-message-id", null);
@@ -503,7 +525,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		if (!sender.hasPermission(ADMIN)) return List.of();
 		if (args.length == 1) {
 			List<String> all = new ArrayList<>(SYSTEMS);
-			all.addAll(List.of("points", "rebuildpoint", "board", "webhook", "reload"));
+			all.addAll(List.of("points", "rebuildpoint", "board", "webhook", "thread", "reload"));
 			return Msg.matching(all, args[0]);
 		}
 		if (args.length == 2 && SYSTEMS.contains(args[0].toLowerCase(Locale.ROOT))) {
