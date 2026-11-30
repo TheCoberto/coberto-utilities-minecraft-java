@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.6
+- **On-screen title and sound for every weekly event moment** (`Host.fanfare()`, for everyone online). Faction War (raid horn): announced, battle begins, daily standings (now also listed in chat), winner or no score. Tournament / Race Night: announced (pling), 15-minute reminder (pling), start (bell), results with the winner (challenge-complete toast). Crate Drop: new crates (level-up).
+
 ## Paper 1.26.5
 - **Event Updates thread:** `Host.update()` posts to a thread of the #events webhook's channel (`updates-thread-id` in weekly-event-data.yml, set with `/weeklyevent thread <id>`, which posts a test message; `none` clears it; with none set, it posts in the channel as before). Every event post goes there (announcements, reminders, starts, results, daily standings, crate drops), so the channel only holds the Event History board and the schedule never scrolls away.
 

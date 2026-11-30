@@ -140,6 +140,11 @@ final class FactionWar {
 		if (!cps.isEmpty()) out.append("\n🚩 ").append(cps).append('\n');
 		out.append("\nThe battle ends **").append(Weekly.when(battleEnd, host.zone())).append("**.");
 		host.update("📊 Faction War: day " + day + " standings", out.toString(), 0xE67E22, false);
+		host.broadcast(Component.text("Faction War, day " + day + " standings:", NamedTextColor.GOLD));
+		for (String line : out.toString().split("\n")) {
+			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
+		}
+		host.fanfare("⚔ Faction War: Day " + day, NamedTextColor.RED, "Standings are in chat · /event", "event.raid.horn");
 	}
 
 	/** Placement points per category: 3 for the best, 2, 1 (only for a faction that scored in it). */
@@ -189,6 +194,7 @@ final class FactionWar {
 						+ howItWorks() + "\n\n🏆 " + prizeText(), 0xE74C3C, true);
 		host.broadcast(Component.text("Faction War is coming! Battle starts " + Weekly.when(battleStart, host.zone())
 				+ ". Switch factions before then if you want. /event", NamedTextColor.YELLOW));
+		host.fanfare("⚔ Faction War is coming!", NamedTextColor.RED, "Battle starts " + Weekly.when(battleStart, host.zone()), "event.raid.horn");
 	}
 
 	/** Staff: start the battle now (ends at the usual results time, at least an hour away). */
@@ -217,6 +223,7 @@ final class FactionWar {
 		host.broadcast(Component.text("The Faction War has begun! ", NamedTextColor.RED)
 				.append(Component.text("Kills, money earned and Control Points all count until " + Weekly.when(battleEnd, host.zone())
 						+ ". Faction switching is locked. /event", NamedTextColor.WHITE)));
+		host.fanfare("⚔ FACTION WAR", NamedTextColor.DARK_RED, "The battle has begun!", "event.raid.horn");
 	}
 
 	/** Ends the battle: standings, rewards, history. */
@@ -227,6 +234,7 @@ final class FactionWar {
 		Map<String, double[]> totals = factionTotals();
 		if (totals.isEmpty()) {
 			host.update("🏁 Faction War: results", "No faction scored this time.", 0xF1C40F, false);
+			host.fanfare("⚔ The Faction War is over", NamedTextColor.GOLD, "No faction scored this time", "event.raid.horn");
 			host.history("⚔️ Faction War: no faction scored");
 			host.save();
 			return;
@@ -303,6 +311,7 @@ final class FactionWar {
 		String winner = ranked.get(0);
 		host.update("🏁 Faction War: " + factionName.apply(winner) + " wins!", out.toString(), 0xF1C40F, false);
 		host.broadcast(Component.text("The Faction War is over! " + factionName.apply(winner) + " wins!", NamedTextColor.GOLD));
+		host.fanfare(factionName.apply(winner) + " wins!", NamedTextColor.GOLD, "The Faction War is over", "event.raid.horn");
 		for (String line : out.toString().split("\n")) {
 			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
 		}

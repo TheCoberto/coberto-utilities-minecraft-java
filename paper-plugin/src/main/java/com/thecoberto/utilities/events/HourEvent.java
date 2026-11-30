@@ -102,6 +102,7 @@ final class HourEvent {
 			host.save();
 			host.update("📅 " + title() + ": " + Weekly.when(start, host.zone()), howToPlay() + "\n\n🏆 " + prizeText(), 0x3498DB, true);
 			host.broadcast(Component.text("Coming up: " + title() + ", " + Weekly.when(start, host.zone()) + ". /event", NamedTextColor.YELLOW));
+			host.fanfare("Coming up: " + title(), NamedTextColor.YELLOW, Weekly.when(start, host.zone()), "block.note_block.pling");
 		}
 		int remind = Math.max(1, settings().getInt("reminder-minutes-before", 15));
 		if (!reminded && now >= start - remind * 60L && now < start) {
@@ -109,6 +110,7 @@ final class HourEvent {
 			host.save();
 			host.update("⏰ " + title() + " starts in " + remind + " minutes!", howToPlay(), 0xE67E22, false);
 			host.broadcast(Component.text(title() + " starts in " + remind + " minutes!", NamedTextColor.YELLOW));
+			host.fanfare(title(), NamedTextColor.YELLOW, "Starts in " + remind + " minutes! /minigames", "block.note_block.pling");
 		}
 		if (now >= start) begin();
 	}
@@ -135,9 +137,7 @@ final class HourEvent {
 		scores.clear();
 		host.save();
 		host.broadcast(Component.text(title() + " has started! ", NamedTextColor.GREEN).append(Component.text(howToPlay(), NamedTextColor.WHITE)));
-		Title t = Title.title(Component.text(title(), NamedTextColor.GOLD), Component.text("Starting now!", NamedTextColor.WHITE),
-				Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(4), Duration.ofSeconds(1)));
-		for (Player p : Bukkit.getOnlinePlayers()) p.showTitle(t);
+		host.fanfare(title(), NamedTextColor.GOLD, "Starting now!", "block.bell.use");
 		host.update("🎉 " + title() + " has started!", howToPlay() + "\nIt runs for **" + (duration() / 60) + " minutes**. Hop on!", 0x2ECC71, true);
 	}
 
@@ -161,6 +161,8 @@ final class HourEvent {
 		}
 		host.update("🏁 " + title() + ": results", out.toString(), 0xF1C40F, false);
 		host.broadcast(Component.text(title() + " is over!", NamedTextColor.GOLD));
+		host.fanfare(title() + " is over!", NamedTextColor.GOLD,
+				ranked.isEmpty() ? "Nobody scored this time" : ranked.get(0).getKey() + " wins!", "ui.toast.challenge_complete");
 		for (String line : out.toString().split("\n")) {
 			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
 		}

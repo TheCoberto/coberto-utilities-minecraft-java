@@ -132,6 +132,19 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	}
 
 	@Override
+	public void fanfare(String title, net.kyori.adventure.text.format.TextColor color, String subtitle, String sound) {
+		net.kyori.adventure.title.Title t = net.kyori.adventure.title.Title.title(Component.text(title, color),
+				Component.text(subtitle, NamedTextColor.WHITE),
+				net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(500), java.time.Duration.ofSeconds(4), java.time.Duration.ofSeconds(1)));
+		net.kyori.adventure.sound.Sound s = net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key(sound),
+				net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f);
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			p.showTitle(t);
+			p.playSound(s, net.kyori.adventure.sound.Sound.Emitter.self());
+		}
+	}
+
+	@Override
 	public void save() {
 		war.save(data.createSection("war"));
 		crates.save(data.createSection("crates"));
