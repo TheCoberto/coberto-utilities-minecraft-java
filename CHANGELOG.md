@@ -3,6 +3,7 @@
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
 ## Paper 1.26.6
+- **Faction War countdown:** "begins in 60 seconds" in chat, then a 10-to-1 title countdown with a pling each second; the battle now starts on the exact second (the countdown runs on the 1-second Control Point timer, which also starts the battle; the main tick is only every 30 s).
 - **On-screen title and sound for every weekly event moment** (`Host.fanfare()`, for everyone online). Faction War (raid horn): announced, battle begins, daily standings (now also listed in chat), winner or no score. Tournament / Race Night: announced (pling), 15-minute reminder (pling), start (bell), results with the winner (challenge-complete toast). Crate Drop: new crates (level-up).
 
 ## Paper 1.26.5
