@@ -138,7 +138,7 @@ final class HourEvent {
 		Title t = Title.title(Component.text(title(), NamedTextColor.GOLD), Component.text("Starting now!", NamedTextColor.WHITE),
 				Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(4), Duration.ofSeconds(1)));
 		for (Player p : Bukkit.getOnlinePlayers()) p.showTitle(t);
-		host.discord("🎉 " + title() + " has started!", howToPlay() + "\nIt runs for **" + (duration() / 60) + " minutes**. Hop on!", 0x2ECC71, true);
+		host.update("🎉 " + title() + " has started!", howToPlay() + "\nIt runs for **" + (duration() / 60) + " minutes**. Hop on!", 0x2ECC71, true);
 	}
 
 	/** Ends it: results, prizes, history. Also staff: stop. */
