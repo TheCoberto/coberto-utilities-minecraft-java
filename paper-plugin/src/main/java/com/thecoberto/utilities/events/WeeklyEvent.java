@@ -63,6 +63,9 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	private final FactionWar war;
 	private final CrateDrop crates;
 	private final HourEvent tournament, race;
+	private int boardTicks;
+	/** The board as last sent, so an unchanged board isn't edited again. */
+	private String lastBoardJson;
 
 	public WeeklyEvent(JavaPlugin plugin, SpecialBlocks blocks) {
 		this.plugin = plugin;
@@ -99,6 +102,9 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		crates.tick(now);
 		tournament.tick(now);
 		race.tick(now);
+		// Keep the board's "Coming up" (crates left, war standings, points held) fresh: every 2 minutes,
+		// and only edited on Discord when it changed.
+		if (++boardTicks % 4 == 0) updateBoard();
 	}
 
 	// ---------------------------------------------------------------- Host
@@ -209,6 +215,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		body.put("embeds", List.of(embed));
 		body.put("allowed_mentions", Map.of("parse", List.of()));
 		String json = Json.write(body);
+		if (json.equals(lastBoardJson)) return;
+		lastBoardJson = json;
 		String id = data.getString("board-message-id", "");
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			try {
@@ -393,6 +401,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			case "board" -> {
 				if (!admin) return true;
 				data.set("board-message-id", null);
+				lastBoardJson = null;
 				save();
 				updateBoard();
 				sender.sendMessage(Component.text("Posting a new Event History board (pin it).", NamedTextColor.GREEN));

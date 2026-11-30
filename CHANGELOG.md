@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.2
+- The Event History board on Discord keeps its "Coming up" part current (crates still hidden, Faction War standings, who holds each Control Point): it's checked every 2 minutes and edited only when something changed. Before, it only updated when an event finished, so it showed "0 crates still hidden" after a drop.
+
 ## Paper 1.26.1
 - Fixed: `/weeklyevent crates drop` (and the weekly Crate Drop) failed with an error inside block placing. Some random spots were in chunks nobody had explored: looking up the ground generated the chunk on the spot, and placing a crate in the half-made chunk crashed. Crates now only go in land that's already generated (reachable by players anyway), and special blocks are placed without neighbour updates.
 
