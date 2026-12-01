@@ -450,7 +450,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 					String dist = sender instanceof Player p && p.getWorld().equals(c.getWorld())
 							? ", " + Math.round(p.getLocation().distance(c)) + " blocks away" : "";
 					String holder = cp.owner().isEmpty() ? "neutral" : "held by " + factionName(cp.owner());
-					sender.sendMessage(Component.text(" 🚩 " + cp.label() + " (" + c.getBlockX() + ", " + c.getBlockZ() + "): " + holder + dist,
+					sender.sendMessage(Component.text(" 🚩 " + cp.label() + ": " + holder + dist, // label() already has the coordinates
 							cp.owner().isEmpty() ? NamedTextColor.GRAY : NamedTextColor.WHITE));
 				}
 				if (!war.battle()) sender.sendMessage(Component.text(" Control Points are only live during the Faction War battle.", NamedTextColor.DARK_GRAY));
