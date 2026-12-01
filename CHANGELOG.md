@@ -2,6 +2,12 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.8
+- **`/event me`**: your own Faction War contribution so far (kills, money earned, Control Point time, service) per faction you helped.
+- **`/event top`**: the top 5 players in each Faction War category, all factions.
+- **`/event points`** for everyone (was staff only): each Control Point's holder (or neutral), coordinates and distance from you; staff still get the build details below.
+- Players get tab completion for `me`, `top`, `points` (staff: everything, as before).
+
 ## Paper 1.26.7
 - **Faction War: money lost at a death that comes back isn't "earned".** DrCrobus's $150 death tax (2026-11-30) was counted as $150.05 money earned for Crimson: the balance went back up after the death and the sampler (every 30 s, counts any increase) saw that as income. The source of the increase wasn't found (no refund in the logs; Graves and Multiverse-Inventories don't touch money). Now `beforeDeath` (lowest priority, before the death tax) remembers the balance, `afterDeath` (a tick after) resets the baseline, and any rise back toward the pre-death balance within 5 minutes isn't counted; both are logged ("Faction War: ... lost ... at a death", "not counting ... going back up after a death") to catch the cause next time.
 - `/weeklyevent adjust <player> <faction> <kills|money|service> <+/-amount>`: staff correction of a Faction War row (logged).

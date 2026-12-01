@@ -430,8 +430,32 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				}
 				system(sender, sub, args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "");
 			}
+			case "me" -> {
+				// Your own Faction War contribution so far.
+				if (!(sender instanceof Player p)) return true;
+				List<String> mine = war.contribution(p.getName());
+				sender.sendMessage(prefix().append(Component.text("Your Faction War so far:", NamedTextColor.YELLOW)));
+				if (mine.isEmpty()) sender.sendMessage(Component.text(" Nothing yet. Kills, money earned, Control Point time and service (Daily Bounties, mobs) all count during the battle.", NamedTextColor.GRAY));
+				for (String line : mine) sender.sendMessage(Component.text(" " + line, NamedTextColor.WHITE));
+			}
+			case "top" -> {
+				// The top 5 players in each Faction War category.
+				sender.sendMessage(prefix().append(Component.text("Faction War top players:", NamedTextColor.YELLOW)));
+				for (String line : war.topPlayers(5)) sender.sendMessage(Component.text(" " + line, NamedTextColor.WHITE));
+			}
 			case "points" -> {
+				// Everyone: who holds each Control Point, where it is, and how far away.
+				for (ControlPoint cp : points) {
+					var c = cp.center();
+					String dist = sender instanceof Player p && p.getWorld().equals(c.getWorld())
+							? ", " + Math.round(p.getLocation().distance(c)) + " blocks away" : "";
+					String holder = cp.owner().isEmpty() ? "neutral" : "held by " + factionName(cp.owner());
+					sender.sendMessage(Component.text(" 🚩 " + cp.label() + " (" + c.getBlockX() + ", " + c.getBlockZ() + "): " + holder + dist,
+							cp.owner().isEmpty() ? NamedTextColor.GRAY : NamedTextColor.WHITE));
+				}
+				if (!war.battle()) sender.sendMessage(Component.text(" Control Points are only live during the Faction War battle.", NamedTextColor.DARK_GRAY));
 				if (!admin) return true;
+				sender.sendMessage(Component.text(" Staff details:", NamedTextColor.DARK_GRAY));
 				for (ControlPoint cp : points) {
 					sender.sendMessage(Component.text(" " + cp.label() + " y " + cp.center().getBlockY() + ", " + cp.themeId + ", region "
 							+ cp.regionId() + (built(cp) ? "" : " (not built yet)")
@@ -583,10 +607,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (!sender.hasPermission(ADMIN)) return List.of();
+		if (!sender.hasPermission(ADMIN)) return args.length == 1 ? Msg.matching(List.of("me", "top", "points"), args[0]) : List.of();
 		if (args.length == 1) {
 			List<String> all = new ArrayList<>(SYSTEMS);
-			all.addAll(List.of("points", "rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
+			all.addAll(List.of("me", "top", "points", "rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
 			return Msg.matching(all, args[0]);
 		}
 		if (args.length == 2 && SYSTEMS.contains(args[0].toLowerCase(Locale.ROOT))) {
