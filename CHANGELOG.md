@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.11
+- Faction War money counts tagged Parkour prizes, but excludes DailyRewards payouts, `/pay` transfers and Essentials `/eco give` or `/eco set` command grants.
+
 ## Paper 1.26.10
 - Faction War money earned now counts real balance increases after a death; the death-tax deduction itself remains a loss, not earnings.
 

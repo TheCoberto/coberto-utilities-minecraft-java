@@ -11,9 +11,11 @@ import org.bukkit.entity.Player;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -59,6 +61,7 @@ final class FactionWar {
 	/** Faction -> seconds of points held (a point counts even with nobody standing on it). */
 	private final Map<String, Double> factionHold = new HashMap<>();
 	private final Map<UUID, Double> lastBalance = new HashMap<>();
+	private final Set<UUID> excludedBalanceChanges = new HashSet<>();
 	private int ticks;
 
 	FactionWar(Host host, List<ControlPoint> points, Function<Player, String> factionOf, Function<String, String> factionName) {
@@ -388,10 +391,12 @@ final class FactionWar {
 
 	private void sampleMoney() {
 		for (Player p : Bukkit.getOnlinePlayers()) {
+			UUID id = p.getUniqueId();
+			boolean excluded = excludedBalanceChanges.remove(id);
 			double now = Money.get(p);
-			Double before = lastBalance.put(p.getUniqueId(), now);
+			Double before = lastBalance.put(id, now);
 			if (before == null) continue;
-			double gain = positiveBalanceIncrease(before, now);
+			double gain = countableBalanceIncrease(before, now, excluded);
 			if (gain <= 0.005) continue;
 			// Big jumps are logged with both readings to make unexpected balance changes traceable.
 			if (gain >= 50) host.plugin().getLogger().info(String.format("Faction War: %s +%s money earned (balance %s -> %s, dead=%s)",
@@ -403,6 +408,10 @@ final class FactionWar {
 
 	static double positiveBalanceIncrease(double before, double now) {
 		return now > before ? now - before : 0;
+	}
+
+	static double countableBalanceIncrease(double before, double now, boolean excluded) {
+		return excluded ? 0 : positiveBalanceIncrease(before, now);
 	}
 
 	/** One player's contribution this war, one line per faction they helped (usually one). */
@@ -463,6 +472,7 @@ final class FactionWar {
 		if (pre == null || !p.isOnline()) return;
 		double post = Money.get(p);
 		lastBalance.put(p.getUniqueId(), post);
+		excludedBalanceChanges.remove(p.getUniqueId());
 		if (pre - post > 0.005) {
 			host.plugin().getLogger().info(String.format("Faction War: %s lost %s at a death; the decrease is not counted as money earned.",
 					p.getName(), Money.format(pre - post)));
@@ -494,12 +504,37 @@ final class FactionWar {
 
 	/** A player joined: count money from their current balance (none for offline earnings). */
 	void joined(Player p) {
+		resync(p);
+	}
+
+	/** A tagged Parkour prize is earned; other balance changes remain sampled as usual. */
+	void parkourPayout(Player p, double amount) {
+		resync(p);
+		if (phase != Phase.BATTLE || amount <= 0.005) return;
+		String f = factionOf.apply(p);
+		if (f.isEmpty()) return;
+		row(p.getName(), f)[1] += amount;
+		host.save();
+	}
+
+	/** Ignore the next sampled increase caused by an unearned balance change. */
+	void excludeBalanceChange(Player p) {
+		excludedBalanceChanges.add(p.getUniqueId());
+	}
+
+	void clearBalanceExclusion(Player p) {
+		excludedBalanceChanges.remove(p.getUniqueId());
+	}
+
+	/** Reset one player's sampler baseline after a non-earning payment or grant. */
+	void resync(Player p) {
+		clearBalanceExclusion(p);
 		lastBalance.put(p.getUniqueId(), Money.get(p));
 	}
 
 	/** Prize money paid by other events isn't "earned": look again after paying it. */
 	void resync() {
-		for (Player p : Bukkit.getOnlinePlayers()) lastBalance.put(p.getUniqueId(), Money.get(p));
+		for (Player p : Bukkit.getOnlinePlayers()) resync(p);
 	}
 
 	private double[] row(String name, String faction) {

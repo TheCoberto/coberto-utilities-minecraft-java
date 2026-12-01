@@ -2,6 +2,7 @@ package com.thecoberto.utilities.events;
 
 import com.thecoberto.utilities.Crates;
 import com.thecoberto.utilities.Msg;
+import com.thecoberto.utilities.Money;
 import com.thecoberto.utilities.SpecialBlocks;
 import com.thecoberto.utilities.discord.Json;
 import com.thecoberto.utilities.discord.Webhook;
@@ -13,6 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -23,6 +25,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -383,6 +387,33 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		}, 100L);
 	}
 
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onPlayerBalanceCommand(PlayerCommandPreprocessEvent event) {
+		excludeCommandBalanceChange(event.getMessage());
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onConsoleBalanceCommand(ServerCommandEvent event) {
+		excludeCommandBalanceChange(event.getCommand());
+	}
+
+	private void excludeCommandBalanceChange(String commandLine) {
+		String recipientName = UnearnedBalanceCommand.recipient(commandLine);
+		if (recipientName == null) return;
+		Player recipient = Bukkit.getPlayerExact(recipientName);
+		if (recipient == null) return;
+		double before = Money.get(recipient);
+		war.excludeBalanceChange(recipient);
+		Bukkit.getScheduler().runTask(plugin, () -> {
+			if (!recipient.isOnline()) {
+				war.clearBalanceExclusion(recipient);
+				return;
+			}
+			if (Money.get(recipient) > before + 0.005) war.resync(recipient);
+			else war.clearBalanceExclusion(recipient);
+		});
+	}
+
 	private static Component prefix() {
 		return Component.text("[Weekly Event] ", NamedTextColor.GOLD);
 	}
@@ -415,6 +446,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				} catch (NumberFormatException ignored) {
 				}
 			}
+			case "payout" -> payout(sender, args);
 			case "time" -> {
 				// From Skript (console): a race finish.
 				if (!admin || args.length < 4) return true;
@@ -534,6 +566,46 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			}
 		}
 		return true;
+	}
+
+	private void payout(CommandSender sender, String[] args) {
+		if (!(sender instanceof ConsoleCommandSender)) {
+			Msg.error(sender, "This payout command can only be used by the server console.");
+			return;
+		}
+		if (args.length != 4 || !(args[1].equalsIgnoreCase("parkour") || args[1].equalsIgnoreCase("excluded"))) {
+			plugin.getLogger().warning("Weekly Event: Invalid payout command. Usage: weeklyevent payout <parkour|excluded> <player> <amount>");
+			return;
+		}
+		Player player = Bukkit.getPlayerExact(args[2]);
+		if (player == null) {
+			plugin.getLogger().warning("Weekly Event: Cannot pay " + args[2] + "; the player is not online.");
+			return;
+		}
+		double amount;
+		try {
+			amount = Double.parseDouble(args[3]);
+		} catch (NumberFormatException e) {
+			plugin.getLogger().warning("Weekly Event: Invalid payout amount: " + args[3]);
+			return;
+		}
+		if (!Double.isFinite(amount) || amount <= 0) {
+			plugin.getLogger().warning("Weekly Event: Payout amount must be a positive finite number: " + args[3]);
+			return;
+		}
+		if (!Money.available()) {
+			plugin.getLogger().warning("Weekly Event: Cannot pay " + args[2] + "; no economy provider is available.");
+			return;
+		}
+		double before = Money.get(player);
+		Money.give(player, amount);
+		double paid = Money.get(player) - before;
+		if (paid <= 0.005) {
+			plugin.getLogger().warning("Weekly Event: Economy did not deposit the " + Money.format(amount) + " payout for " + args[2] + ".");
+			return;
+		}
+		if (args[1].equalsIgnoreCase("parkour")) war.parkourPayout(player, paid);
+		else war.resync(player);
 	}
 
 	/** /weeklyevent <war|crates|tournament|race> <on|off|start|stop|drop>. */
