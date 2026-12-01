@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.7
+- **Faction War: money lost at a death that comes back isn't "earned".** DrCrobus's $150 death tax (2026-11-30) was counted as $150.05 money earned for Crimson: the balance went back up after the death and the sampler (every 30 s, counts any increase) saw that as income. The source of the increase wasn't found (no refund in the logs; Graves and Multiverse-Inventories don't touch money). Now `beforeDeath` (lowest priority, before the death tax) remembers the balance, `afterDeath` (a tick after) resets the baseline, and any rise back toward the pre-death balance within 5 minutes isn't counted; both are logged ("Faction War: ... lost ... at a death", "not counting ... going back up after a death") to catch the cause next time.
+- `/weeklyevent adjust <player> <faction> <kills|money|service> <+/-amount>`: staff correction of a Faction War row (logged).
+
 ## Paper 1.26.6
 - **Faction War: fourth category, Service** (so Peaceful players can help): 10 per Daily Bounty (Skript: `/weeklyevent service <player> <points> <why>`, from oasis.sk) and 1 per hostile mob killed (`org.bukkit.entity.Enemy`, not from spawners), capped at `faction-war.mob-service-cap` (100) mobs a day per player. Ranked 3/2/1 like the others, with a category bonus; shown in standings, /event, results, the how-it-works text. Saved as its own `war.service` list ("points<tab>player<tab>faction"), so old `war.rows` load unchanged.
 - **Faction War countdown:** "begins in 60 seconds" in chat, then a 10-to-1 title countdown with a pling each second; the battle now starts on the exact second (the countdown runs on the 1-second Control Point timer, which also starts the battle; the main tick is only every 30 s).
