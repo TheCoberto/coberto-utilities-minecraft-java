@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.thecoberto'
-version = '1.26.9'
+version = '1.26.10'
 
 repositories {
 	mavenCentral()
@@ -22,10 +22,17 @@ dependencies {
 	compileOnly('com.github.MilkBowl:VaultAPI:1.7.1') {
 		exclude group: 'org.bukkit'
 	}
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+	testRuntimeOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
+}
+
+tasks.withType(Test).configureEach {
+	useJUnitPlatform()
 }
 
 processResources {
