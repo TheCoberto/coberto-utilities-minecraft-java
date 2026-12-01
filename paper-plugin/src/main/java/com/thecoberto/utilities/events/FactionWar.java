@@ -408,6 +408,10 @@ final class FactionWar {
 				}
 			}
 			if (gain <= 0.005) continue;
+			// Big jumps are logged with both readings, to catch a wrong count (11-30: a $150 death tax
+			// counted as earned although the money never came back).
+			if (gain >= 50) host.plugin().getLogger().info(String.format("Faction War: %s +%s money earned (balance %s -> %s, dead=%s)",
+					p.getName(), Money.format(gain), Money.format(before), Money.format(now), p.isDead()));
 			String f = factionOf.apply(p);
 			if (!f.isEmpty()) row(p.getName(), f)[1] += gain;
 		}
