@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.10
+- Faction War money earned now counts real balance increases after a death; the death-tax deduction itself remains a loss, not earnings.
+
 ## Paper 1.26.9
 - `/event points` showed each point's coordinates twice (the label already has them).
 

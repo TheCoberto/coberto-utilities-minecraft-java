@@ -52,9 +52,8 @@ final class FactionWar {
 	/** Hostile mobs counted per player today (for the daily Service cap). Not saved: a restart resets it. */
 	private final Map<java.util.UUID, Integer> mobKills = new HashMap<>();
 	private String mobDay = "";
-	/** Balance just before a death, and money lost at a death: [amount still covered, expiry ms]. */
+	/** Balance just before a death, so the baseline can reset after the death tax is applied. */
 	private final Map<java.util.UUID, Double> preDeath = new HashMap<>();
-	private final Map<java.util.UUID, double[]> deathLoss = new HashMap<>();
 	/** "name\tfaction" -> [kills, money, hold seconds]. */
 	private final Map<String, double[]> rows = new LinkedHashMap<>();
 	/** Faction -> seconds of points held (a point counts even with nobody standing on it). */
@@ -388,33 +387,22 @@ final class FactionWar {
 	}
 
 	private void sampleMoney() {
-		long nowMs = System.currentTimeMillis();
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			double now = Money.get(p);
 			Double before = lastBalance.put(p.getUniqueId(), now);
-			if (before == null || now <= before) continue;
-			double gain = now - before;
-			// Money lost at a death (the death tax) that comes back soon after isn't "earned".
-			double[] lost = deathLoss.get(p.getUniqueId());
-			if (lost != null) {
-				if (nowMs > lost[1]) deathLoss.remove(p.getUniqueId());
-				else {
-					double covered = Math.min(gain, lost[0]);
-					gain -= covered;
-					lost[0] -= covered;
-					if (lost[0] <= 0.005) deathLoss.remove(p.getUniqueId());
-					host.plugin().getLogger().info(String.format("Faction War: not counting %s of %s's balance going back up after a death (%s still covered).",
-							Money.format(covered), p.getName(), Money.format(Math.max(0, lost[0]))));
-				}
-			}
+			if (before == null) continue;
+			double gain = positiveBalanceIncrease(before, now);
 			if (gain <= 0.005) continue;
-			// Big jumps are logged with both readings, to catch a wrong count (11-30: a $150 death tax
-			// counted as earned although the money never came back).
+			// Big jumps are logged with both readings to make unexpected balance changes traceable.
 			if (gain >= 50) host.plugin().getLogger().info(String.format("Faction War: %s +%s money earned (balance %s -> %s, dead=%s)",
 					p.getName(), Money.format(gain), Money.format(before), Money.format(now), p.isDead()));
 			String f = factionOf.apply(p);
 			if (!f.isEmpty()) row(p.getName(), f)[1] += gain;
 		}
+	}
+
+	static double positiveBalanceIncrease(double before, double now) {
+		return now > before ? now - before : 0;
 	}
 
 	/** One player's contribution this war, one line per faction they helped (usually one). */
@@ -469,18 +457,14 @@ final class FactionWar {
 		if (phase == Phase.BATTLE) preDeath.put(p.getUniqueId(), Money.get(p));
 	}
 
-	/**
-	 * After a death (a tick later, after the death tax): the drop isn't a loss to make up, and if the
-	 * balance goes back up within 5 minutes (a refund, a restore) that isn't earned either.
-	 */
+	/** After a death (a tick later, after the death tax): reset the sampler to the taxed balance. */
 	void afterDeath(Player p) {
 		Double pre = preDeath.remove(p.getUniqueId());
 		if (pre == null || !p.isOnline()) return;
 		double post = Money.get(p);
 		lastBalance.put(p.getUniqueId(), post);
 		if (pre - post > 0.005) {
-			deathLoss.put(p.getUniqueId(), new double[] {pre - post, System.currentTimeMillis() + 5 * 60_000});
-			host.plugin().getLogger().info(String.format("Faction War: %s lost %s at a death; it won't count as earned if it comes back within 5 minutes.",
+			host.plugin().getLogger().info(String.format("Faction War: %s lost %s at a death; the decrease is not counted as money earned.",
 					p.getName(), Money.format(pre - post)));
 		}
 	}
