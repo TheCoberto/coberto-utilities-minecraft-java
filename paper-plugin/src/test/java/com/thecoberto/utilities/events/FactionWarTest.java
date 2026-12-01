@@ -17,4 +17,14 @@ final class FactionWarTest {
 	void doesNotCountDeathTaxDeductionAsIncome() {
 		assertEquals(0, FactionWar.positiveBalanceIncrease(1000.00, 850.00), 0.005);
 	}
+
+	@Test
+	void excludesTaggedTransfersAndGrantsFromSampledIncome() {
+		assertEquals(0, FactionWar.countableBalanceIncrease(1000.00, 1500.00, true), 0.005);
+	}
+
+	@Test
+	void countsLaterIncomeFromTheResyncedBalance() {
+		assertEquals(25, FactionWar.countableBalanceIncrease(1500.00, 1525.00, false), 0.005);
+	}
 }
