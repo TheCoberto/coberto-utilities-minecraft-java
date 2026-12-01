@@ -417,6 +417,53 @@ final class FactionWar {
 		}
 	}
 
+	/** One player's contribution this war, one line per faction they helped (usually one). */
+	List<String> contribution(String player) {
+		List<String> out = new ArrayList<>();
+		for (Map.Entry<String, double[]> e : rows.entrySet()) {
+			String[] k = e.getKey().split("\t", 2);
+			if (!k[0].equalsIgnoreCase(player)) continue;
+			double[] r = e.getValue();
+			out.add(factionName.apply(k[1]) + ": " + Math.round(r[0]) + " kills, " + Money.format(r[1]) + " earned, "
+					+ minutes(r[2]) + " held, " + Math.round(r[3]) + " service");
+		}
+		return out;
+	}
+
+	/** The top n players in each category this war (all factions), formatted for chat. */
+	List<String> topPlayers(int n) {
+		List<String> out = new ArrayList<>();
+		for (int c = 0; c < CATEGORY_NAMES.length; c++) {
+			final int cat = c;
+			Map<String, Double> per = new HashMap<>();
+			for (Map.Entry<String, double[]> e : rows.entrySet()) per.merge(e.getKey().split("\t", 2)[0], e.getValue()[cat], Double::sum);
+			List<Map.Entry<String, Double>> list = new ArrayList<>(per.entrySet());
+			list.removeIf(e -> e.getValue() <= 0);
+			list.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+			StringBuilder line = new StringBuilder(CATEGORY_NAMES[c].replaceAll("[^\\p{L}\\p{N} ]", "").trim() + ": ");
+			if (list.isEmpty()) line.append("nobody yet");
+			for (int i = 0; i < list.size() && i < n; i++) {
+				double v = list.get(i).getValue();
+				String amount = cat == 0 ? String.valueOf(Math.round(v)) : cat == 1 ? Money.format(v) : cat == 2 ? minutes(v) : String.valueOf(Math.round(v));
+				line.append(i == 0 ? "" : ", ").append(i + 1).append(". ").append(list.get(i).getKey()).append(" (").append(amount).append(")");
+			}
+			out.add(line.toString());
+		}
+		return out;
+	}
+
+	List<ControlPoint> points() {
+		return points;
+	}
+
+	String faction(String id) {
+		return factionName.apply(id);
+	}
+
+	boolean battle() {
+		return phase == Phase.BATTLE;
+	}
+
 	/** Before a death (lowest priority, before the death tax): remember the balance. */
 	void beforeDeath(Player p) {
 		if (phase == Phase.BATTLE) preDeath.put(p.getUniqueId(), Money.get(p));
