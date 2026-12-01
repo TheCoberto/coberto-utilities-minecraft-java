@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.9
+- `/event points` showed each point's coordinates twice (the label already has them).
+
 ## Paper 1.26.8
 - **`/event me`**: your own Faction War contribution so far (kills, money earned, Control Point time, service) per faction you helped.
 - **`/event top`**: the top 5 players in each Faction War category, all factions.
