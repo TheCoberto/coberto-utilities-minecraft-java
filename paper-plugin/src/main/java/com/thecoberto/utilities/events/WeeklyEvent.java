@@ -358,6 +358,19 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		war.mobKill(killer);
 	}
 
+	/** Before the death tax runs (lowest priority): the Faction War remembers the balance. */
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onDeathBefore(PlayerDeathEvent event) {
+		war.beforeDeath(event.getPlayer());
+	}
+
+	/** After the death tax: a tick later, so every death listener has run. */
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onDeathAfter(PlayerDeathEvent event) {
+		Player p = event.getPlayer();
+		Bukkit.getScheduler().runTask(plugin, () -> war.afterDeath(p));
+	}
+
 	@EventHandler
 	public void onJoin(PlayerJoinEvent event) {
 		Player p = event.getPlayer();
@@ -467,6 +480,23 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				updateBoard();
 				sender.sendMessage(Component.text("Posting a new Event History board (pin it).", NamedTextColor.GREEN));
 			}
+			case "adjust" -> {
+				// Staff correction: /weeklyevent adjust <player> <faction> <kills|money|service> <+/-amount>
+				if (!admin || args.length < 5) {
+					Msg.error(sender, "Usage: /weeklyevent adjust <player> <faction> <kills|money|service> <+/-amount>");
+					return true;
+				}
+				try {
+					Double now = war.adjust(args[1], args[2], args[3], Double.parseDouble(args[4]));
+					if (now == null) Msg.error(sender, "No Faction War row for " + args[1] + " in " + args[2] + " (or unknown category).");
+					else {
+						sender.sendMessage(Component.text("Faction War: " + args[1] + " (" + args[2] + ") " + args[3] + " is now " + Math.round(now * 100) / 100.0 + ".", NamedTextColor.GREEN));
+						plugin.getLogger().info("Faction War adjusted by " + sender.getName() + ": " + String.join(" ", args));
+					}
+				} catch (NumberFormatException e) {
+					Msg.error(sender, "Amount must be a number, like -150.");
+				}
+			}
 			case "reload" -> {
 				if (!admin) return true;
 				settings = YamlConfiguration.loadConfiguration(settingsFile);
@@ -556,7 +586,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		if (!sender.hasPermission(ADMIN)) return List.of();
 		if (args.length == 1) {
 			List<String> all = new ArrayList<>(SYSTEMS);
-			all.addAll(List.of("points", "rebuildpoint", "board", "webhook", "thread", "reload"));
+			all.addAll(List.of("points", "rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
 			return Msg.matching(all, args[0]);
 		}
 		if (args.length == 2 && SYSTEMS.contains(args[0].toLowerCase(Locale.ROOT))) {
