@@ -18,11 +18,13 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.text.DecimalFormat;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -59,10 +61,23 @@ public final class Leaderboard implements TabExecutor, Listener {
 	private record Vanilla(int kills, int deaths, int mobKills, long playTicks, long distanceCm, int fish) {}
 
 	/** Everything a category can rank by. claimBlocks/claims are -1 without GriefPrevention. */
-	private record Row(UUID uuid, String name, double balance, Vanilla v, int claimBlocks, int claims) {
+	private record Row(UUID uuid, String name, double balance, Vanilla v, int claimBlocks, int claims,
+			Map<String, JobStanding> jobs) {
 		double kdr() { return v.deaths() == 0 ? v.kills() : (double) v.kills() / v.deaths(); }
 		double hours() { return v.playTicks() / 20.0 / 3600.0; }
 	}
+
+	record JobStanding(int level, double experience, int maxExperience) {
+		double rank() {
+			if (level <= 1 && experience <= 0) return 0;
+			double progress = maxExperience <= 0 ? 0 : Math.max(0, Math.min(0.999999, experience / maxExperience));
+			return level + progress;
+		}
+
+		String shown() { return "Lv. " + level; }
+	}
+
+	private record JobDefinition(String key, String name, Object handle) {}
 
 	/** A category: its key in leaderboard.yml, title, the value to rank by and how to show it. */
 	private record Category(String key, String title, ToDoubleFunction<Row> value, java.util.function.Function<Row, String> shown) {}
@@ -76,6 +91,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 	private Map<String, UUID> lastLeaders;
 	private String lastJson;
 	private String lastProblem;
+	private boolean warnedJobsUnavailable;
 
 	public Leaderboard(JavaPlugin plugin) {
 		this.plugin = plugin;
@@ -130,7 +146,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 	}
 
 	/** On the main thread: one row per player who has played long enough and isn't hidden. */
-	private List<Row> rows() {
+	private List<Row> rows(JobsRanks jobs) {
 		Set<String> hidden = new HashSet<>();
 		for (String n : settings.getStringList("hidden-players")) hidden.add(n.toLowerCase(Locale.ROOT));
 		double minHours = settings.getDouble("min-playtime-minutes", 30) / 60.0;
@@ -152,12 +168,13 @@ public final class Leaderboard implements TabExecutor, Listener {
 				balance = Money.get(p);
 			} catch (RuntimeException ignored) {
 			}
-			out.add(new Row(p.getUniqueId(), name, balance, v, c[0], c[1]));
+			Map<String, JobStanding> jobStats = jobs == null ? Map.of() : jobs.of(p.getUniqueId());
+			out.add(new Row(p.getUniqueId(), name, balance, v, c[0], c[1], jobStats));
 		}
 		return out;
 	}
 
-	private List<Category> categories(boolean hasClaims) {
+	private List<Category> categories(boolean hasClaims, JobsRanks jobs) {
 		int minKills = Math.max(1, settings.getInt("kdr-min-kills", 5));
 		List<Category> all = new ArrayList<>();
 		if (Money.available()) all.add(new Category("richest", "💰 Richest", Row::balance, r -> "$" + MONEY.format(r.balance())));
@@ -171,7 +188,24 @@ public final class Leaderboard implements TabExecutor, Listener {
 		all.add(new Category("mob-kills", "🧟 Mob Kills", r -> r.v().mobKills(), r -> MONEY.format(r.v().mobKills())));
 		all.add(new Category("distance", "🏃 Distance Traveled", r -> r.v().distanceCm(), r -> ONE.format(r.v().distanceCm() / 100000.0) + " km"));
 		all.add(new Category("fish", "🎣 Fish Caught", r -> r.v().fish(), r -> MONEY.format(r.v().fish())));
+		if (jobs != null && settings.getBoolean("categories.jobs", true)) {
+			for (JobDefinition job : jobs.jobs()) {
+				all.add(new Category("job-" + job.key(), "🛠️ " + job.name(),
+						r -> {
+							JobStanding standing = r.jobs().get(job.key());
+							return standing == null ? 0 : standing.rank();
+						},
+						r -> {
+							JobStanding standing = r.jobs().get(job.key());
+							return standing == null ? "" : standing.shown();
+						}));
+			}
+		}
 		all.removeIf(c -> !settings.getBoolean("categories." + c.key(), true));
+		if (all.size() > 25) {
+			throw new IllegalStateException("The Leaderboard has " + all.size()
+					+ " sections; Discord allows at most 25 embed fields. Disable some categories.");
+		}
 		return all;
 	}
 
@@ -198,8 +232,16 @@ public final class Leaderboard implements TabExecutor, Listener {
 		List<Row> rows;
 		List<Category> cats;
 		try {
-			rows = rows();
-			cats = categories(rows.stream().anyMatch(r -> r.claimBlocks() >= 0));
+			boolean jobsEnabled = settings.getBoolean("categories.jobs", true);
+			JobsRanks jobs = jobsEnabled ? JobsRanks.find() : null;
+			if (jobsEnabled && jobs == null) {
+				if (!warnedJobsUnavailable) plugin.getLogger().warning("Leaderboard: Jobs Reborn is unavailable; job sections are omitted.");
+				warnedJobsUnavailable = true;
+			} else {
+				warnedJobsUnavailable = false;
+			}
+			rows = rows(jobs);
+			cats = categories(rows.stream().anyMatch(r -> r.claimBlocks() >= 0), jobs);
 		} catch (RuntimeException e) {
 			busy.set(false);
 			plugin.getLogger().warning("Leaderboard couldn't gather stats: " + e);
@@ -311,6 +353,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 		d.append(Msg.plural(rows.size(), "player")).append(" ranked · ⏱️ ").append(MONEY.format(hours)).append(" hours played");
 		if (Money.available()) d.append("\n💰 $").append(MONEY.format(money)).append(" in the economy");
 		d.append(" · ⚔️ ").append(MONEY.format(kills)).append(" PvP kills · 💀 ").append(MONEY.format(deaths)).append(" deaths");
+		if (cats.stream().anyMatch(c -> c.key().startsWith("job-"))) d.append("\n🛠️ Job levels · XP progress breaks ties");
 
 		List<Map<String, Object>> fields = new ArrayList<>();
 		for (Category c : cats) {
@@ -321,7 +364,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 				v.append(MEDALS[i]).append(" **").append(escape(r.name())).append("** · ").append(c.shown().apply(r)).append('\n');
 			}
 			Map<String, Object> f = new LinkedHashMap<>();
-			f.put("name", c.title());
+			f.put("name", cut(c.title(), 256));
 			f.put("value", list.isEmpty() ? "*Nobody yet*" : cut(v.toString().strip(), 1024));
 			f.put("inline", true);
 			fields.add(f);
@@ -466,6 +509,80 @@ public final class Leaderboard implements TabExecutor, Listener {
 				return new int[]{accrued + bonus, claims instanceof Collection<?> c ? c.size() : 0};
 			} catch (ReflectiveOperationException | RuntimeException e) {
 				return new int[]{0, 0};
+			}
+		}
+	}
+
+	/** Jobs Reborn is optional; read its public API without a hard plugin dependency. */
+	private static final class JobsRanks {
+		private final Object playerManager;
+		private final Method getJobsPlayer, getJobProgression, getLevel, getExperience, getMaxExperience;
+		private final List<JobDefinition> jobs;
+
+		private JobsRanks(Object playerManager, Method getJobsPlayer, Method getJobProgression, Method getLevel,
+				Method getExperience, Method getMaxExperience, List<JobDefinition> jobs) {
+			this.playerManager = playerManager;
+			this.getJobsPlayer = getJobsPlayer;
+			this.getJobProgression = getJobProgression;
+			this.getLevel = getLevel;
+			this.getExperience = getExperience;
+			this.getMaxExperience = getMaxExperience;
+			this.jobs = jobs;
+		}
+
+		static JobsRanks find() {
+			Plugin plugin = Bukkit.getPluginManager().getPlugin("Jobs");
+			if (plugin == null || !plugin.isEnabled()) return null;
+
+			try {
+				ClassLoader loader = plugin.getClass().getClassLoader();
+				Class<?> jobsClass = Class.forName("com.gamingmesh.jobs.Jobs", false, loader);
+				Class<?> jobClass = Class.forName("com.gamingmesh.jobs.container.Job", false, loader);
+				Class<?> playerClass = Class.forName("com.gamingmesh.jobs.container.JobsPlayer", false, loader);
+				Class<?> progressionClass = Class.forName("com.gamingmesh.jobs.container.JobProgression", false, loader);
+				Object manager = jobsClass.getMethod("getPlayerManager").invoke(null);
+				List<?> availableJobs = (List<?>) jobsClass.getMethod("getJobs").invoke(null);
+				Method getName = jobClass.getMethod("getName");
+				Method getFullName = jobClass.getMethod("getJobFullName");
+				List<JobDefinition> definitions = new ArrayList<>();
+				for (Object job : availableJobs) {
+					String key = ((String) getName.invoke(job)).toLowerCase(Locale.ROOT);
+					String name = (String) getFullName.invoke(job);
+					if (name == null || name.isBlank()) name = (String) getName.invoke(job);
+					definitions.add(new JobDefinition(key, name, job));
+				}
+				definitions.sort(Comparator.comparing(JobDefinition::name, String.CASE_INSENSITIVE_ORDER));
+				return new JobsRanks(manager, manager.getClass().getMethod("getJobsPlayer", UUID.class),
+						playerClass.getMethod("getJobProgression", jobClass),
+						progressionClass.getMethod("getLevel"), progressionClass.getMethod("getExperience"),
+						progressionClass.getMethod("getMaxExperience"), List.copyOf(definitions));
+			} catch (ReflectiveOperationException | ClassCastException e) {
+				throw new IllegalStateException("Couldn't read Jobs Reborn's leaderboard API.", e);
+			}
+		}
+
+		List<JobDefinition> jobs() { return jobs; }
+
+		Map<String, JobStanding> of(UUID uuid) {
+			Object jobsPlayer = invoke(getJobsPlayer, playerManager, uuid);
+			if (jobsPlayer == null) return Map.of();
+			Map<String, JobStanding> out = new HashMap<>();
+			for (JobDefinition job : jobs) {
+				Object progression = invoke(getJobProgression, jobsPlayer, job.handle());
+				if (progression == null) continue;
+				out.put(job.key(), new JobStanding(
+						((Number) invoke(getLevel, progression)).intValue(),
+						((Number) invoke(getExperience, progression)).doubleValue(),
+						((Number) invoke(getMaxExperience, progression)).intValue()));
+			}
+			return out;
+		}
+
+		private static Object invoke(Method method, Object target, Object... args) {
+			try {
+				return method.invoke(target, args);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException("Couldn't read Jobs Reborn leaderboard data.", e);
 			}
 		}
 	}
