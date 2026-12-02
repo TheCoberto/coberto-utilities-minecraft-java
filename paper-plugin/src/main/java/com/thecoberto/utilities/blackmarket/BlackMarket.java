@@ -174,7 +174,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 		rollStock();
 		spawnDealer(true);
 		save();
-		broadcast("Word is " + name() + " has been seen " + hint(spot) + "...");
+		broadcastHint();
 		return true;
 	}
 
@@ -400,21 +400,31 @@ public final class BlackMarket implements Listener, TabExecutor {
 		Bukkit.broadcast(Msg.prefix("[Black Market]", SHADY).append(Component.text(text, NamedTextColor.GRAY, TextDecoration.ITALIC)));
 	}
 
+	private Component hintMessage() {
+		return Component.text(name() + ": ", NamedTextColor.WHITE, TextDecoration.BOLD)
+				.append(Component.text(hint(spot) + ".", NamedTextColor.GOLD));
+	}
+
+	private void broadcastHint() {
+		Bukkit.broadcast(Msg.prefix("[Black Market]", SHADY)
+				.append(hintMessage())
+				.append(Component.text(" Type /bm for details.", NamedTextColor.GRAY)));
+	}
+
 	private void tell(CommandSender to, String text) {
 		to.sendMessage(Msg.prefix("[Black Market]", SHADY).append(Component.text(text, NamedTextColor.GRAY)));
 	}
 
 	// ---- /blackmarket ----
 
-	private static final List<String> ADMIN = List.of("addspot", "removespot", "spots", "open", "close", "status", "price");
+	private static final List<String> ADMIN = List.of("addspot", "sethint", "removespot", "spots", "open", "close", "status", "price");
 
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 		boolean admin = sender.hasPermission("cobertoutilities.admin");
 		if (args.length == 0 || !admin) {
-			tell(sender, open
-					? "Word is " + name() + " has been seen " + hint(spot) + "."
-					: "Nobody's seen " + name() + ". He only comes out at night.");
+			if (open) sender.sendMessage(Msg.prefix("[Black Market]", SHADY).append(hintMessage()));
+			else tell(sender, "Nobody's seen " + name() + ". He only comes out at night.");
 			return true;
 		}
 		switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -433,6 +443,21 @@ public final class BlackMarket implements Listener, TabExecutor {
 				store.yaml.set("spots." + name + ".hint", Msg.join(args, 2));
 				store.save();
 				tell(sender, "Saved spot " + name + " (" + Msg.plural(spots().size(), "spot") + " in all). Hint: \"" + Msg.join(args, 2) + "\"");
+			}
+			case "sethint" -> {
+				if (args.length < 3) {
+					Msg.error(sender, "/blackmarket sethint <name> <hint>, like: /blackmarket sethint windmill beside the old windmill");
+					return true;
+				}
+				String name = args[1].toLowerCase(Locale.ROOT);
+				if (location(name) == null) {
+					Msg.error(sender, "No spot called " + name + ".");
+					return true;
+				}
+				String newHint = Msg.join(args, 2);
+				store.yaml.set("spots." + name + ".hint", newHint);
+				store.save();
+				tell(sender, "Updated hint for " + name + ": \"" + newHint + "\". The location is unchanged.");
 			}
 			case "removespot" -> {
 				if (args.length != 2 || location(args[1].toLowerCase(Locale.ROOT)) == null) {
@@ -494,7 +519,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 		if (args.length == 1) return Msg.matching(ADMIN, args[0]);
 		if (args.length == 2) {
 			String sub = args[0].toLowerCase(Locale.ROOT);
-			if (sub.equals("removespot") || sub.equals("open")) return Msg.matching(spots(), args[1]);
+			if (sub.equals("sethint") || sub.equals("removespot") || sub.equals("open")) return Msg.matching(spots(), args[1]);
 			if (sub.equals("price")) return Msg.matching(List.of(Good.values()).stream().map(Good::id).toList(), args[1]);
 		}
 		return List.of();
