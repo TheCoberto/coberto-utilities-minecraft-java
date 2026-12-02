@@ -52,7 +52,8 @@ public record PlayerClass(String id, String name, NamedTextColor color, Material
 			PotionEffectType.NIGHT_VISION, PotionEffectType.OOZING, PotionEffectType.REGENERATION, PotionEffectType.WEAKNESS,
 			PotionEffectType.FIRE_RESISTANCE, PotionEffectType.WATER_BREATHING, PotionEffectType.CONDUIT_POWER,
 			PotionEffectType.DOLPHINS_GRACE, PotionEffectType.SLOW_FALLING, PotionEffectType.RESISTANCE,
-			PotionEffectType.SLOWNESS, PotionEffectType.HERO_OF_THE_VILLAGE);
+			PotionEffectType.SLOWNESS, PotionEffectType.HERO_OF_THE_VILLAGE, PotionEffectType.ABSORPTION,
+			PotionEffectType.POISON, PotionEffectType.WITHER);
 
 	public static final Map<String, PlayerClass> ALL = new LinkedHashMap<>();
 
