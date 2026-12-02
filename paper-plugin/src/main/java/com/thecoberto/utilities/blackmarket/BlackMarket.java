@@ -209,9 +209,11 @@ public final class BlackMarket implements Listener, TabExecutor {
 			if (stock.size() >= 4) break;
 			if (r.nextDouble() < g.chance) stock.put(g, r.nextInt(g.min, g.max + 1));
 		}
-		for (Good g : order) { // always at least 3 goods (never forcing the elytra in)
+		for (Good g : order) { // always at least 3 goods, without forcing a rare good in
 			if (stock.size() >= 3) break;
-			if (g != Good.BOOTLEG_ELYTRA && !stock.containsKey(g)) stock.put(g, r.nextInt(g.min, g.max + 1));
+			if (g != Good.BOOTLEG_ELYTRA && g != Good.STOLEN_TOTEM && !stock.containsKey(g)) {
+				stock.put(g, r.nextInt(g.min, g.max + 1));
+			}
 		}
 	}
 

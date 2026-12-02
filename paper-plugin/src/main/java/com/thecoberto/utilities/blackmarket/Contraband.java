@@ -37,9 +37,10 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The Black Market's goods, and what makes them special: Moonshine's hangover,
- * the Mystery Brew's random effect, the Smoke Bomb's cloud, and the Shiv and
- * Bootleg Elytra that can't be repaired. Each item carries a tag saying which
- * good it is, so renaming it doesn't change what it does.
+ * the Fugitive's Tonic's telltale glow, the Mystery Brew's random effect, the
+ * Smoke Bomb's cloud, and the Shiv and Bootleg Elytra that can't be repaired.
+ * Each item carries a tag saying which good it is, so renaming it doesn't
+ * change what it does.
  */
 public final class Contraband implements Listener {
 	/** price: default dollars (changeable in black-market.yml); min-max: how many a night; chance: how often it's in stock. */
@@ -48,8 +49,10 @@ public final class Contraband implements Listener {
 		SHIV("Shiv", 2_500, 1, 2, 0.7),
 		SMOKE_BOMB("Smoke Bomb", 800, 3, 5, 0.8),
 		MYSTERY_BREW("Mystery Brew", 500, 4, 8, 0.9),
+		FUGITIVE_TONIC("Fugitive's Tonic", 3_000, 1, 2, 0.65),
 		COUNTERFEIT_MONEY("Counterfeit Money", 100, 5, 10, 0.6),
-		BOOTLEG_ELYTRA("Bootleg Elytra", 25_000, 1, 1, 0.2);
+		BOOTLEG_ELYTRA("Bootleg Elytra", 25_000, 1, 1, 0.2),
+		STOLEN_TOTEM("Stolen Totem", 35_000, 1, 1, 0.15);
 
 		public final String label;
 		public final double price;
@@ -101,9 +104,13 @@ public final class Contraband implements Listener {
 					new PotionEffect(PotionEffectType.BLINDNESS, 5 * 20, 0),
 					new PotionEffect(PotionEffectType.SLOWNESS, 3 * 20, 0));
 			case MYSTERY_BREW -> potion(Material.POTION, Color.fromRGB(0x6A0DAD));
+			case FUGITIVE_TONIC -> potion(Material.POTION, Color.fromRGB(0x67C56E),
+					new PotionEffect(PotionEffectType.SPEED, 20 * 20, 1),
+					new PotionEffect(PotionEffectType.INVISIBILITY, 10 * 20, 0));
 			case SHIV -> new ItemStack(Material.IRON_SWORD);
 			case COUNTERFEIT_MONEY -> new ItemStack(Material.PAPER);
 			case BOOTLEG_ELYTRA -> new ItemStack(Material.ELYTRA);
+			case STOLEN_TOTEM -> new ItemStack(Material.TOTEM_OF_UNDYING);
 		};
 		ItemMeta meta = stack.getItemMeta();
 		List<String> lore = new ArrayList<>();
@@ -121,6 +128,10 @@ public final class Contraband implements Listener {
 				lore.add("Could be good. Could be very bad.");
 				meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
 			}
+			case FUGITIVE_TONIC -> {
+				lore.add("Speed II for 20 seconds. Invisibility for 10.");
+				lore.add("Then the glow and slowness give you away.");
+			}
 			case SHIV -> {
 				meta.addEnchant(Enchantment.SHARPNESS, 6, true);
 				((Damageable) meta).setMaxDamage(20);
@@ -136,6 +147,10 @@ public final class Contraband implements Listener {
 				lore.add("Fell off the back of a cart.");
 				lore.add("A quarter of the usual durability.");
 				lore.add("Can't be repaired or mended.");
+			}
+			case STOLEN_TOTEM -> {
+				lore.add("A real totem. He swears it fell off a wagon.");
+				lore.add("One use. No returns.");
 			}
 		}
 		String name = good == Good.COUNTERFEIT_MONEY ? "$1,000 Bill" : good.label;
@@ -177,6 +192,13 @@ public final class Contraband implements Listener {
 				player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 20, 0));
 				player.sendMessage(Component.text("Ugh. Your head is pounding.", NamedTextColor.GRAY, TextDecoration.ITALIC));
 			}, HANGOVER_DELAY);
+		} else if (good == Good.FUGITIVE_TONIC) {
+			Bukkit.getScheduler().runTaskLater(plugin, () -> {
+				if (!player.isOnline()) return;
+				player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 10 * 20, 0));
+				player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 5 * 20, 0));
+				player.sendMessage(Component.text("The glow gives you away. Keep moving.", NamedTextColor.GRAY, TextDecoration.ITALIC));
+			}, 20 * 20L);
 		} else if (good == Good.MYSTERY_BREW) {
 			Bukkit.getScheduler().runTask(plugin, () -> mystery(player));
 		}
