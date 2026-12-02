@@ -35,7 +35,7 @@ hidden-players: []
 # Best KDR only ranks players with at least this many player kills.
 kdr-min-kills: 5
 
-# Turn categories off with false. Richest needs an economy (Vault); Claim Blocks needs GriefPrevention.
+# Turn categories off with false. Richest needs an economy (Vault); Claim Blocks needs GriefPrevention; Jobs needs Jobs Reborn.
 categories:
   richest: true
   kills: true
@@ -46,6 +46,8 @@ categories:
   mob-kills: true
   distance: true
   fish: true
+  # One section per profession; ranks by level, then progress toward the next level.
+  jobs: true
 
 new-leaders:
   enabled: true

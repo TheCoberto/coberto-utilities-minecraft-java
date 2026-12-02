@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.thecoberto'
-version = '1.26.13'
+version = '1.26.14'
 
 repositories {
 	mavenCentral()

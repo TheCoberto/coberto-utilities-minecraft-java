@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.14
+- The Discord Kingdom Leaderboard now includes the top five players in each Jobs Reborn profession, ranked by level with progress toward the next level breaking ties. It refreshes with the rest of the embed.
+- Shady Pete's location clues are clearer in chat, and admins can edit them with `/blackmarket sethint`.
+
 ## Paper 1.26.13
 - Black Market stock adds the Fugitive's Tonic (Speed II and brief invisibility, followed by glowing and slowness) and the rare Stolen Totem.
 
