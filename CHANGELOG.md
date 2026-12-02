@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.13
+- Black Market stock adds the Fugitive's Tonic (Speed II and brief invisibility, followed by glowing and slowness) and the rare Stolen Totem.
+
 ## Paper 1.26.12
 - Class potion effects and abilities are disabled in the `minigames` world; they return when players leave.
 
