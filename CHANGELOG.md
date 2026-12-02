@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.12
+- Class potion effects and abilities are disabled in the `minigames` world; they return when players leave.
+
 ## Paper 1.26.11
 - Faction War money counts tagged Parkour prizes, but excludes DailyRewards payouts, `/pay` transfers and Essentials `/eco give` or `/eco set` command grants.
 

@@ -22,6 +22,7 @@ Change the looks under `blocks` in `config.yml`. Special blocks can't be blown u
 ## Classes
 Players get one of 15 classes, the same as in the Fabric mod and the Bedrock add-on: Warrior, Acrobat, Ghoul, Pyro, Aquarian, Glider, Paladin, Sentinel, Miner, Tank, Plaguebearer, Bard, Druid, Necromancer and Vampire. One class at a time; it's saved on the player and kept through logging out and dying.
 
+- Class powers are disabled in the `minigames` world: class buffs are cleared there, and class abilities do not trigger. Your class works again when you leave.
 - `/class` opens a menu to pick your own class.
 - `/setclass <players> <class>` sets anyone's class (`none` removes it). It works from the console, command blocks (`/setclass @p pyro`) and Citizens NPCs: `/npc command add setclass <p> pyro` makes an NPC that turns whoever clicks it into a Pyro.
 

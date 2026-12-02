@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
+import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -29,6 +30,8 @@ import org.bukkit.potion.PotionEffectType;
 
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import org.bukkit.entity.Projectile;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.ArrayList;
@@ -88,6 +91,14 @@ public final class Classes implements Listener, TabExecutor {
 	private boolean isClass(Player player, String id) {
 		PlayerClass c = classOf(player);
 		return c != null && c.id().equals(id);
+	}
+
+	private static boolean classPowersAllowed(World world) {
+		return !world.getName().equalsIgnoreCase("minigames");
+	}
+
+	private static void clearClassEffects(Player player) {
+		for (PotionEffectType effect : PlayerClass.ALL_CLASS_EFFECTS) player.removePotionEffect(effect);
 	}
 
 	void setClass(Player player, PlayerClass playerClass) {
@@ -154,8 +165,13 @@ public final class Classes implements Listener, TabExecutor {
 	}
 
 	private void applyEffects(Player player) {
+		if (player.isDead()) return;
+		if (!classPowersAllowed(player.getWorld())) {
+			clearClassEffects(player);
+			return;
+		}
 		PlayerClass c = classOf(player);
-		if (c == null || player.isDead()) return;
+		if (c == null) return;
 		List<PlayerClass.Effect> effects = c.effects().apply(player);
 		for (PlayerClass.Effect effect : effects) give(player, effect);
 		// Situational Night Vision (Vampire at night, Miner underground) switches off as soon
@@ -188,13 +204,25 @@ public final class Classes implements Listener, TabExecutor {
 		}
 	}
 
+	@EventHandler
+	public void onWorldChange(PlayerChangedWorldEvent event) {
+		Player player = event.getPlayer();
+		if (classPowersAllowed(player.getWorld())) applyEffects(player);
+		else clearClassEffects(player);
+	}
+
+	@EventHandler
+	public void onJoin(PlayerJoinEvent event) {
+		if (!classPowersAllowed(event.getPlayer().getWorld())) clearClassEffects(event.getPlayer());
+	}
+
 	// ---------- Abilities ----------
 
 	/** Acrobats take no fall damage. */
 	@EventHandler(ignoreCancelled = true)
 	public void onFall(EntityDamageEvent event) {
 		if (event.getCause() == EntityDamageEvent.DamageCause.FALL && event.getEntity() instanceof Player player
-				&& isClass(player, "acrobat")) {
+				&& classPowersAllowed(player.getWorld()) && isClass(player, "acrobat")) {
 			event.setCancelled(true);
 		}
 	}
@@ -220,7 +248,8 @@ public final class Classes implements Listener, TabExecutor {
 	/** Paladins take 25% less damage from undead (melee or their arrows). */
 	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
 	public void onUndeadHit(EntityDamageByEntityEvent event) {
-		if (!(event.getEntity() instanceof Player player) || !isClass(player, "paladin") || undead == null) return;
+		if (!(event.getEntity() instanceof Player player) || !classPowersAllowed(player.getWorld())
+				|| !isClass(player, "paladin") || undead == null) return;
 		Entity source = event.getDamager();
 		if (source instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) source = shooter;
 		if (undead.isTagged(source.getType())) event.setDamage(event.getDamage() * 0.75);
@@ -229,14 +258,15 @@ public final class Classes implements Listener, TabExecutor {
 	/** Tanks take half knockback. */
 	@EventHandler(ignoreCancelled = true)
 	public void onKnockback(EntityKnockbackEvent event) {
-		if (event.getEntity() instanceof Player player && isClass(player, "tank")) {
+		if (event.getEntity() instanceof Player player && classPowersAllowed(player.getWorld()) && isClass(player, "tank")) {
 			event.setKnockback(event.getKnockback().multiply(0.5));
 		}
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onHit(EntityDamageByEntityEvent event) {
-		if (!isMelee(event) || !(event.getEntity() instanceof LivingEntity target)) return;
+		if (!isMelee(event) || !(event.getEntity() instanceof LivingEntity target)
+				|| !classPowersAllowed(target.getWorld())) return;
 		if (target instanceof HumanEntity human && human.isBlocking()) return; // blocked with a shield
 		Entity damager = event.getDamager();
 		// Abilities need a charged, direct hit: no spam-clicking, no sweeping several targets.
@@ -255,6 +285,7 @@ public final class Classes implements Listener, TabExecutor {
 
 	/** Melee hits by a classed player. */
 	private void onMelee(Player attacker, LivingEntity target) {
+		if (!classPowersAllowed(attacker.getWorld())) return;
 		PlayerClass c = classOf(attacker);
 		if (c == null) return;
 		switch (c.id()) {
@@ -280,7 +311,7 @@ public final class Classes implements Listener, TabExecutor {
 	@EventHandler
 	public void onDeath(EntityDeathEvent event) {
 		Player killer = event.getEntity().getKiller();
-		if (killer != null && isClass(killer, "necromancer")) {
+		if (killer != null && classPowersAllowed(killer.getWorld()) && isClass(killer, "necromancer")) {
 			killer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 300, 0, false, false, true));
 		}
 	}
