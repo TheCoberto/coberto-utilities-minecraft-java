@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.26.15
+- Blackjack wagers and payouts have their own Spending today category, visible even before the first hand of the day. Completed and forfeited hands count toward `/spending`; natural Blackjack wins can appear in the Transactions feed.
+
 ## Paper 1.26.14
 - The Discord Kingdom Leaderboard now includes the top five players in each Jobs Reborn profession, ranked by level with progress toward the next level breaking ties. It refreshes with the rest of the embed.
 - Shady Pete's location clues are clearer in chat, and admins can edit them with `/blackmarket sethint`.

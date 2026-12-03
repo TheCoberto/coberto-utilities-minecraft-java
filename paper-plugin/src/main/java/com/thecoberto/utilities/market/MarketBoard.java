@@ -50,9 +50,9 @@ public final class MarketBoard implements TabExecutor {
 	private final List<BukkitTask> tasks = new ArrayList<>();
 	/** Trades waiting for the feed, merged by player + buy/sell + item. */
 	private final Map<String, FeedLine> feed = new LinkedHashMap<>();
-	/** Drinks and songs waiting for the feed, merged by player + kind + item + place. */
+	/** Purchases waiting for the feed, merged by player + kind + item + place. */
 	private final Map<String, SpendLine> spendFeed = new LinkedHashMap<>();
-	/** Slot jackpots and big wins waiting for the feed, one line each. */
+	/** Notable casino wins waiting for the feed, one line each. */
 	private final List<String> bigWins = new ArrayList<>();
 	private int feedCounter;
 
@@ -140,7 +140,7 @@ public final class MarketBoard implements TabExecutor {
 		line.price += trade.price();
 	}
 
-	/** A drink or song was paid for: into the feed, and the board shows it on its next refresh. */
+	/** A purchase or notable casino win was recorded; the board shows it on its next refresh. */
 	private void onSpend(Spending.Purchase p) {
 		if (!settings.getBoolean("enabled", true) || transactionsThread().isBlank()) return;
 		if (Spending.SLOTS.equals(p.kind())) {
@@ -152,6 +152,15 @@ public final class MarketBoard implements TabExecutor {
 					+ ("JACKPOT".equals(p.item()) ? "hit the **7 7 7 JACKPOT**" : "rolled " + escape(p.item().toLowerCase(Locale.ROOT)))
 					+ (p.place() == null ? "" : " at " + escape(p.place())) + " · won **$" + MONEY.format(p.won()) + "**"
 					+ " on a $" + MONEY.format(p.price()) + " bet");
+			return;
+		}
+		if (Spending.BLACKJACK.equals(p.kind())) {
+			if (!settings.getBoolean("blackjack.post-natural-wins", true)
+					|| !"natural blackjack".equalsIgnoreCase(p.item())) return;
+			bigWins.add("🃏 **" + escape(p.player()) + "** hit a **natural Blackjack**"
+					+ (p.place() == null ? "" : " at " + escape(p.place()))
+					+ " · paid out **$" + MONEY.format(p.won()) + "** on a $"
+					+ MONEY.format(p.price()) + " bet");
 			return;
 		}
 		SpendLine line = spendFeed.computeIfAbsent(p.player() + "|" + p.kind() + "|" + p.item() + "|" + p.place(),
@@ -294,22 +303,7 @@ public final class MarketBoard implements TabExecutor {
 		}
 
 		if (settings.getBoolean("show-spending", true) && Spending.get() != null) {
-			Spending.Ledger day = Spending.get().today();
-			String value;
-			if (day.total.count == 0) {
-				value = "*No drinks, songs or spins yet*";
-			} else {
-				Spending.Tally drinks = day.kind(Spending.DRINKS), music = day.kind(Spending.MUSIC);
-				value = "🍺 Drinks · $" + MONEY.format(drinks.money) + " (" + drinks.count + ")\n"
-						+ "🎵 Songs · $" + MONEY.format(music.money) + " (" + music.count + ")";
-				Spending.Tally slots = day.kind(Spending.SLOTS);
-				if (slots.count > 0) value += "\n🎰 Slots · " + Msg.plural(slots.count, "spin") + " · $"
-						+ MONEY.format(slots.money) + " bet · $" + MONEY.format(slots.won) + " paid out";
-				List<Map.Entry<String, Spending.Tally>> topSpender = Spending.top(day.players, 1);
-				if (!topSpender.isEmpty()) value += "\n👑 Top spender: " + escape(topSpender.get(0).getKey())
-						+ " · $" + MONEY.format(topSpender.get(0).getValue().money);
-			}
-			fields.add(field("🧾 Spending today", value, false));
+			fields.add(field("🧾 Spending today", spendingSummary(Spending.get().today()), false));
 		}
 
 		if (settings.getBoolean("show-price-moves", true) && shop != null) {
@@ -330,6 +324,22 @@ public final class MarketBoard implements TabExecutor {
 		e.put("footer", Map.of("text", "Today's numbers start over at midnight · Last change"));
 		e.put("timestamp", Instant.ofEpochSecond(System.currentTimeMillis() / 60000 * 60).toString());
 		return e;
+	}
+
+	static String spendingSummary(Spending.Ledger day) {
+		Spending.Tally drinks = day.kind(Spending.DRINKS), music = day.kind(Spending.MUSIC);
+		String value = "🍺 Drinks · $" + MONEY.format(drinks.money) + " (" + drinks.count + ")\n"
+				+ "🎵 Songs · $" + MONEY.format(music.money) + " (" + music.count + ")";
+		Spending.Tally slots = day.kind(Spending.SLOTS);
+		if (slots.count > 0) value += "\n🎰 Slots · " + Msg.plural(slots.count, "spin") + " · $"
+				+ MONEY.format(slots.money) + " bet · $" + MONEY.format(slots.won) + " paid out";
+		Spending.Tally blackjack = day.kind(Spending.BLACKJACK);
+		value += "\n🃏 Blackjack · " + Msg.plural(blackjack.count, "hand") + " · $"
+				+ MONEY.format(blackjack.money) + " bet · $" + MONEY.format(blackjack.won) + " paid out";
+		List<Map.Entry<String, Spending.Tally>> topSpender = Spending.top(day.players, 1);
+		if (!topSpender.isEmpty()) value += "\n👑 Top spender: " + escape(topSpender.get(0).getKey())
+				+ " · $" + MONEY.format(topSpender.get(0).getValue().money);
+		return value;
 	}
 
 	/** Items whose dynamic price is off its configured price by at least the threshold. Entries: name, text, |percent|. */
