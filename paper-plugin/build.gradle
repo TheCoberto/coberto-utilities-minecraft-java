@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.thecoberto'
-version = '1.26.14'
+version = '1.26.15'
 
 repositories {
 	mavenCentral()
@@ -23,7 +23,7 @@ dependencies {
 		exclude group: 'org.bukkit'
 	}
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
-	testRuntimeOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
+	testImplementation 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

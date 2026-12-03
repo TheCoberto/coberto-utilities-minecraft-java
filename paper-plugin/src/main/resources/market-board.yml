@@ -35,8 +35,9 @@ announce-title: "📢 Shop Announcement"
 # How many items (and traders) each "today" list shows.
 top-items: 5
 show-top-traders: true
-# Money paid for drinks (Beverages machines, the Beverage Stand) and songs (Music Selectors) today.
-# Each purchase also goes in the Transactions feed. All-time totals: /spending.
+# Money paid for drinks (Beverages machines, the Beverage Stand), songs (Music Selectors), and
+# casino bets today.
+# Purchases and configured notable wins go in the Transactions feed. All-time totals: /spending.
 show-spending: true
 
 # Mystical Slots (SlotMachine 1.7.0+): spins count in Spending today and /spending. Only jackpots
@@ -44,6 +45,10 @@ show-spending: true
 slots:
   post-big-wins: true
   big-win-times-bet: 10
+
+# Blackjack hands count in Spending today and /spending. Natural wins go in the Transactions feed.
+blackjack:
+  post-natural-wins: true
 
 # Prices dynamic pricing has moved away from the shop's normal prices.
 show-price-moves: true

@@ -33,29 +33,29 @@ import java.util.function.Consumer;
 
 /**
  * Money players pay into the server's own attractions: drinks (Beverages machines and the
- * bartender's Beverage Stand menu) and songs (Music Selectors). Who paid, for what, where, and the
- * totals, all time and today. Saved in spending-data.yml. The Market Board shows today's totals and
- * puts each purchase in its Transactions feed.
+ * bartender's Beverage Stand menu), songs (Music Selectors), and casino games. Who paid, for what,
+ * where, and the totals, all time and today. Saved in spending-data.yml. The Market Board shows
+ * today's totals and puts purchases and notable wins in its Transactions feed.
  * <ul>
  *   <li>Music Selectors call {@link #record} directly.</li>
  *   <li>Beverages machines fire Beverages' BeveragePurchaseEvent (1.3.0+), picked up here without
  *       compiling against Beverages.</li>
- *   <li>Menus (DeluxeMenus) run {@code /spendlog <player> <drinks|music|other> <price> <item...>}
- *       from the console next to their {@code eco take}.</li>
+ *   <li>Menus (DeluxeMenus) and Blackjack run {@code /spendlog} from the console.</li>
  * </ul>
  * {@code /spending [today|player <name>]} shows it (cobertoutilities.admin). Main thread only.
  */
 public final class Spending implements TabExecutor, Listener {
-	public static final String DRINKS = "drinks", MUSIC = "music", SLOTS = "slots", OTHER = "other";
+	public static final String DRINKS = "drinks", MUSIC = "music", SLOTS = "slots",
+			BLACKJACK = "blackjack", OTHER = "other";
 
-	/** One purchase. place may be null (no named area). won: money paid back (slots), else 0. */
+	/** One purchase or bet. place may be null (no named area); won is money paid back. */
 	public record Purchase(String player, String kind, String item, String place, double price, double won) {
 		public Purchase(String player, String kind, String item, String place, double price) {
 			this(player, kind, item, place, price, 0);
 		}
 	}
 
-	/** A count of purchases, the money they brought in, and any paid back (slot winnings). */
+	/** A count of purchases or bets, the money spent, and the total paid back. */
 	static final class Tally {
 		long count;
 		double money, won;
@@ -155,14 +155,27 @@ public final class Spending implements TabExecutor, Listener {
 
 	/** Records a money purchase at a named place (null: no name). */
 	public static void record(Player player, String kind, String item, String place, double price) {
-		if (instance == null || price <= 0) return;
-		instance.add(new Purchase(player.getName(), kind, item, place, price));
+		record(player, kind, item, place, price, 0);
+	}
+
+	/** Records a bet and the amount paid back, if any. */
+	public static void record(Player player, String kind, String item, String place, double price, double won) {
+		record(player.getName(), kind, item, place, price, won);
 	}
 
 	/** Records a money purchase. Free things (price 0) aren't recorded. */
 	public static void record(Player player, String kind, String item, Location where, double price) {
+		record(player, kind, item, where, price, 0);
+	}
+
+	/** Records a bet and the amount paid back, if any. */
+	public static void record(Player player, String kind, String item, Location where, double price, double won) {
+		record(player.getName(), kind, item, placeOf(where), price, won);
+	}
+
+	private static void record(String player, String kind, String item, String place, double price, double won) {
 		if (instance == null || price <= 0) return;
-		instance.add(new Purchase(player.getName(), kind, item, placeOf(where), price));
+		instance.add(new Purchase(player, kind, item, place, price, won));
 	}
 
 	private void add(Purchase p) {
@@ -224,6 +237,7 @@ public final class Spending implements TabExecutor, Listener {
 		return switch (kind) {
 			case DRINKS -> "🍺";
 			case SLOTS -> "🎰";
+			case BLACKJACK -> "🃏";
 			case MUSIC -> "🎵";
 			default -> "🪙";
 		};
@@ -316,19 +330,20 @@ public final class Spending implements TabExecutor, Listener {
 		return true;
 	}
 
-	/** /spendlog <player> <drinks|music|other> <price> <item...>: for menus, run from the console. */
+	/** /spendlog <player> <drinks|music|other> <price> <item...>, or blackjack <bet> <won> <result>. */
 	private boolean spendlog(CommandSender sender, String[] args) {
 		if (args.length < 4) {
-			Msg.error(sender, "Usage: /spendlog <player> <drinks|music|other> <price> <item...>");
+			Msg.error(sender, "Usage: /spendlog <player> <drinks|music|other> <price> <item...> | "
+					+ "/spendlog <player> blackjack <bet> <won> <result>");
 			return true;
 		}
 		Player player = Bukkit.getPlayerExact(args[0]);
-		if (player == null) {
-			Msg.error(sender, args[0] + " isn't online.");
+		String kind = args[1].toLowerCase(Locale.ROOT);
+		if (!kind.equals(DRINKS) && !kind.equals(MUSIC) && !kind.equals(BLACKJACK)) kind = OTHER;
+		if (kind.equals(BLACKJACK) && args.length < 5) {
+			Msg.error(sender, "Usage: /spendlog <player> blackjack <bet> <won> <result>");
 			return true;
 		}
-		String kind = args[1].toLowerCase(Locale.ROOT);
-		if (!kind.equals(DRINKS) && !kind.equals(MUSIC)) kind = OTHER;
 		double price;
 		try {
 			price = Double.parseDouble(args[2].replace(",", "").replace("$", ""));
@@ -336,8 +351,29 @@ public final class Spending implements TabExecutor, Listener {
 			Msg.error(sender, args[2] + " isn't a price.");
 			return true;
 		}
-		String item = String.join(" ", List.of(args).subList(3, args.length));
-		record(player, kind, item, player.getLocation(), price);
+		double won = 0;
+		int itemStart = 3;
+		if (kind.equals(BLACKJACK)) {
+			try {
+				won = Double.parseDouble(args[3].replace(",", "").replace("$", ""));
+			} catch (NumberFormatException e) {
+				Msg.error(sender, args[3] + " isn't a payout.");
+				return true;
+			}
+			if (won < 0) {
+				Msg.error(sender, "A payout can't be negative.");
+				return true;
+			}
+			itemStart = 4;
+		}
+		String item = String.join(" ", List.of(args).subList(itemStart, args.length));
+		if (kind.equals(BLACKJACK)) {
+			record(args[0], kind, item, player == null ? null : placeOf(player.getLocation()), price, won);
+		} else if (player == null) {
+			Msg.error(sender, args[0] + " isn't online.");
+		} else {
+			record(player, kind, item, player.getLocation(), price, won);
+		}
 		return true;
 	}
 
@@ -345,7 +381,7 @@ public final class Spending implements TabExecutor, Listener {
 		sender.sendMessage(Component.text(title + ": ", NamedTextColor.GOLD)
 				.append(Component.text(Money.format(l.total.money) + " from " + Msg.plural(l.total.count, "purchase"),
 						NamedTextColor.GREEN)));
-		for (String kind : List.of(DRINKS, MUSIC, SLOTS, OTHER)) {
+		for (String kind : List.of(DRINKS, MUSIC, SLOTS, BLACKJACK, OTHER)) {
 			Tally t = l.kinds.get(kind);
 			if (t != null) line(sender, label(kind) + " " + capital(kind), t);
 		}
@@ -357,7 +393,7 @@ public final class Spending implements TabExecutor, Listener {
 	private void showPlayer(CommandSender sender, String name) {
 		Tally all = find(allTime.players, name), now = find(today().players, name);
 		if (all == null) {
-			sender.sendMessage(Component.text(name + " hasn't paid for any drinks or songs yet.", NamedTextColor.GRAY));
+			sender.sendMessage(Component.text(name + " hasn't paid for any server attractions yet.", NamedTextColor.GRAY));
 			return;
 		}
 		line(sender, name + ", all time", all);
@@ -396,7 +432,7 @@ public final class Spending implements TabExecutor, Listener {
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
 		if (command.getName().equalsIgnoreCase("spendlog")) {
-			if (args.length == 2) return Msg.matching(List.of(DRINKS, MUSIC, OTHER), args[1]);
+			if (args.length == 2) return Msg.matching(List.of(DRINKS, MUSIC, BLACKJACK, OTHER), args[1]);
 			return null;
 		}
 		if (args.length == 1) return Msg.matching(List.of("today", "player"), args[0]);

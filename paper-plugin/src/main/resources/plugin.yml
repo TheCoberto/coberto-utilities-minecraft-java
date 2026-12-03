@@ -86,12 +86,12 @@ commands:
     usage: /market [status|refresh|note <text>|announce <text>|repost|reload|webhook <url>]
     permission: cobertoutilities.admin
   spending:
-    description: Money paid for drinks and songs - totals, top spenders, best sellers, places
+    description: Money paid for server attractions - totals, top spenders, best sellers, places
     usage: /spending [today|player <name>]
     permission: cobertoutilities.admin
   spendlog:
-    description: Record a purchase made in a menu (console, next to eco take)
-    usage: /spendlog <player> <drinks|music|other> <price> <item...>
+    description: Record a purchase or blackjack hand (console)
+    usage: /spendlog <player> <drinks|music|other> <price> <item...> | /spendlog <player> blackjack <bet> <won> <result>
     permission: cobertoutilities.admin
   leaderboard:
     description: The Discord Leaderboard (top players in money, kills, claims, playtime...)
