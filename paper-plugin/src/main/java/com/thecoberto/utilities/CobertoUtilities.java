@@ -9,6 +9,7 @@ import com.thecoberto.utilities.market.MarketBoard;
 import com.thecoberto.utilities.market.Spending;
 import com.thecoberto.utilities.music.MusicSelector;
 import com.thecoberto.utilities.prank.PrankButton;
+import com.thecoberto.utilities.vip.VipSync;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -29,6 +30,7 @@ import java.util.Locale;
 public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 	private SpecialBlocks blocks;
 	private ClanArchive clanArchive;
+	private VipSync vipSync;
 
 	@Override
 	public void onEnable() {
@@ -64,6 +66,15 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		new BlackMarket(this); // the shady dealer who moves to a new spot every night
 		new FaceMoon(this); // some nights the moon is TheCoberto's face (a pack sent to Java players)
 		new com.thecoberto.utilities.events.WeeklyEvent(this, blocks); // a different event every week, plus the Faction Battle
+		if (getServer().getPluginManager().isPluginEnabled("DiscordSRV")
+				&& getServer().getPluginManager().isPluginEnabled("LuckPerms")) {
+			vipSync = new VipSync(this);
+		} else {
+			getCommand("vipsync").setExecutor((sender, command, label, args) -> {
+				Msg.error(sender, "VIP sync requires DiscordSRV and LuckPerms.");
+				return true;
+			});
+		}
 
 		getCommand("utilitiesgive").setExecutor(this);
 		getCommand("utilitiesgive").setTabCompleter(this);
@@ -73,6 +84,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 
 	@Override
 	public void onDisable() {
+		if (vipSync != null) vipSync.close();
 		// Utilities stops before SimpleClans (it soft-depends on it), so this is the last look at the clans.
 		if (clanArchive != null) clanArchive.snapshot();
 		Spending.saveNow();
