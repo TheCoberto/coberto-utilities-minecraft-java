@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.27.0 (draft; not deployed)
+- Permanent VIP delivery through the existing DiscordSRV bot: Booster, Twitch Subscriber or staff-approved Discord VIP eligibility is retained before linking, then delivered once to one linked Minecraft account. Ending support or unlinking never removes VIP. Existing direct permanent Minecraft VIP memberships can backfill Discord VIP without changing other ranks or primary groups.
+- Starts in audit-only mode. Owner review and live Discord/LuckPerms rollout checks are still required before release.
+
 ## Paper 1.26.15
 - Blackjack wagers and payouts have their own Spending today category, visible even before the first hand of the day. Completed and forfeited hands count toward `/spending`; natural Blackjack wins can appear in the Transactions feed.
 

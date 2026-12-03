@@ -2,10 +2,14 @@ name: CobertoUtilities
 version: '${version}'
 main: com.thecoberto.utilities.CobertoUtilities
 api-version: '1.21'
-softdepend: [GriefPrevention, WorldGuard, Vault, Essentials, floodgate, Geyser-Spigot, LuckPerms, SimpleClans, EconomyShopGUI, EconomyShopGUI-Premium, Beverages, SlotMachine, Jobs]
+softdepend: [GriefPrevention, WorldGuard, Vault, Essentials, floodgate, Geyser-Spigot, LuckPerms, DiscordSRV, SimpleClans, EconomyShopGUI, EconomyShopGUI-Premium, Beverages, SlotMachine, Jobs]
 description: Coberto's Utilities for Paper servers. Classes, Activity Rewards, Loot Crates, the Music Selector, the Odd Button, World Cleanup, /unload, Lumberjack, the Bedrock Menu, the Black Market, the Face Moon, the Clan Archive (/clanrestore), and the Kingdom, Market and Leaderboard boards (Discord).
 author: TheCoberto
 commands:
+  vipsync:
+    description: Audit and deliver permanent Discord supporter VIP awards
+    usage: /vipsync [status|audit|scan|inspect <discord-id>|transfer <discord-id> <minecraft-uuid>|reload]
+    permission: cobertoutilities.admin
   class:
     description: Choose your class from a menu
     usage: /class

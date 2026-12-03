@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.thecoberto'
-version = '1.26.15'
+version = '1.27.0'
 
 repositories {
 	mavenCentral()
@@ -11,6 +11,7 @@ repositories {
 	maven { url = 'https://jitpack.io' }
 	maven { url = 'https://repo.opencollab.dev/main/' }
 	maven { url = 'https://maven.enginehub.org/repo/' }
+	maven { url = 'https://nexus.scarsz.me/content/groups/public/' }
 }
 
 dependencies {
@@ -18,6 +19,7 @@ dependencies {
 	compileOnly 'org.geysermc.floodgate:api:2.2.3-SNAPSHOT'
 	compileOnly 'org.geysermc.geyser:api:2.9.0-SNAPSHOT'
 	compileOnly 'net.luckperms:api:5.4'
+	compileOnly('com.discordsrv:discordsrv:1.30.5') { transitive = false }
 	compileOnly 'com.sk89q.worldguard:worldguard-bukkit:7.0.9'
 	compileOnly('com.github.MilkBowl:VaultAPI:1.7.1') {
 		exclude group: 'org.bukkit'
@@ -25,6 +27,7 @@ dependencies {
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
 	testImplementation 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	testImplementation 'net.luckperms:api:5.4'
 }
 
 tasks.withType(JavaCompile).configureEach {
