@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.27.1
+- Minigame Tournament and Race Night choose a different game from the previous week. The tournament can also pick races, ranked by fastest time.
+
 ## Paper 1.26.15
 - Blackjack wagers and payouts have their own Spending today category, visible even before the first hand of the day. Completed and forfeited hands count toward `/spending`; natural Blackjack wins can appear in the Transactions feed.
 

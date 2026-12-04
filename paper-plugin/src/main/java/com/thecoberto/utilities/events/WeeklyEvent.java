@@ -87,6 +87,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		crates.load(data.getConfigurationSection("crates"));
 		tournament.load(data.getConfigurationSection("tournament"));
 		race.load(data.getConfigurationSection("race"));
+		long now = Instant.now().getEpochSecond();
+		boolean repairedTournament = tournament.repairLegacySchedule(data.getConfigurationSection("tournament"), data.getStringList("history"), now);
+		boolean repairedRace = race.repairLegacySchedule(data.getConfigurationSection("race"), data.getStringList("history"), now);
+		if (repairedTournament || repairedRace) save();
 
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 		plugin.getCommand("weeklyevent").setExecutor(this);
@@ -114,6 +118,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	// ---------------------------------------------------------------- Host
 
 	@Override public JavaPlugin plugin() { return plugin; }
+
+	@Override public Player onlinePlayer(String name) { return Bukkit.getPlayerExact(name); }
 
 	@Override
 	public ConfigurationSection settings(String path) {
@@ -451,7 +457,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				// From Skript (console): a race finish.
 				if (!admin || args.length < 4) return true;
 				try {
-					race.time(args[1], Double.parseDouble(args[2]), String.join(" ", List.of(args).subList(3, args.length)));
+					double seconds = Double.parseDouble(args[2]);
+					String game = String.join(" ", List.of(args).subList(3, args.length));
+					race.time(args[1], seconds, game);
+					tournament.time(args[1], seconds, game);
 				} catch (NumberFormatException ignored) {
 				}
 			}
@@ -636,12 +645,24 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 					}
 					case "crates" -> crates.drop();
 					case "tournament" -> {
-						if (tournament.running()) Msg.error(sender, "It's already running.");
-						else tournament.startNow();
+						if (tournament.running()) {
+							Msg.error(sender, "It's already running.");
+							return;
+						}
+						if (!tournament.startNow()) {
+							Msg.error(sender, "Cannot start: configure a different tournament game in weekly-event.yml.");
+							return;
+						}
 					}
 					default -> {
-						if (race.running()) Msg.error(sender, "It's already running.");
-						else race.startNow();
+						if (race.running()) {
+							Msg.error(sender, "It's already running.");
+							return;
+						}
+						if (!race.startNow()) {
+							Msg.error(sender, "Cannot start: configure a different race game in weekly-event.yml.");
+							return;
+						}
 					}
 				}
 				sender.sendMessage(Component.text("Started " + which + ".", NamedTextColor.GREEN));

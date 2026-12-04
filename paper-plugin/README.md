@@ -2,6 +2,8 @@
 
 Server-side version of Coberto's Utilities for Paper servers. Players don't need any mods, and it works for Bedrock players joining through Geyser.
 
+The live 1.27.1 build includes the existing VIP code from the unmerged `draft/permanent-vip-automation` branch. Until that work is reconciled, use the `paper-v1.27.1` release source rather than building `main` for the live server.
+
 It has **Classes**, **Activity Rewards**, **Loot Crates**, the **Music Selector**, the **Prank Button** and **World Cleanup**, working like the Fabric mod. Money comes from the server economy through [Vault](https://www.spigotmc.org/resources/vault.34315/) (the same balance as `/bal`), so an economy plugin like EssentialsX is needed for Activity Rewards and song prices.
 
 Left out because Paper servers already have plugins for them: gamemode shortcuts and AFK detection (EssentialsX), Mob Money (Jobs), creeper anti-grief and Adventure Zones (WorldGuard).
