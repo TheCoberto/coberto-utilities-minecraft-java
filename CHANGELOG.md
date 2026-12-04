@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.28.0
+- `/chattoggle` (also `/deafen`) hides other players' chat messages from you, and turns them back on. Private messages, announcements and event messages still show. It stays on across logins, with a reminder when you join.
+
 ## Paper 1.27.1
 - Minigame Tournament and Race Night choose a different game from the previous week. The tournament can also pick races, ranked by fastest time.
 

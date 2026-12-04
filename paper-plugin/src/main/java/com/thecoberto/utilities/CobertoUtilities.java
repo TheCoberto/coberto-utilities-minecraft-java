@@ -54,6 +54,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		ClaimPlaceGuard.start(this);
 		new MenuSortGuard(this);
 		new Lumberjack(this);
+		new ChatToggle(this); // /chattoggle (/deafen): hide other players' chat from yourself
 		new BedrockMenu(this); // the compass menu: a form on Bedrock (needs Floodgate), a chest menu on Java
 		if (getServer().getPluginManager().isPluginEnabled("Essentials")) new NameHome(this); // /namehome: Set Home Here, with a typed name
 		clanArchive = new ClanArchive(this); // a copy of every clan, so deleted ones can be restored

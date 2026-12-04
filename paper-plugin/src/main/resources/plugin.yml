@@ -100,6 +100,11 @@ commands:
   namehome:
     description: Save a home where you stand, under a name you type (a form on Bedrock, chat on Java)
     usage: /namehome [name]
+  chattoggle:
+    description: Turn other players' chat off or on for yourself (private messages and announcements still show)
+    usage: /chattoggle [on|off]
+    aliases: [deafen, togglechat]
+    permission: cobertoutilities.chattoggle
   weeklyevent:
     description: Weekly events - Faction War, Crate Drop, Minigame Tournament, Race Night
     usage: /weeklyevent [war|crates|tournament|race <on|off|start|stop>|points|rebuildpoint <name>|board|webhook <url>|reload]
@@ -117,6 +122,9 @@ commands:
     usage: /facemoon [status|on|off|now|stop|tonight|skip|mode|chance|gap|every|phases|announce|pack|reload]
     permission: cobertoutilities.admin
 permissions:
+  cobertoutilities.chattoggle:
+    description: Turn other players' chat off for yourself with /chattoggle (/deafen)
+    default: true
   cobertoutilities.lumberjack:
     description: Fell whole trees with Lumberjack (the Woodcutter job grants it at level 20)
     default: op
