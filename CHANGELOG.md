@@ -2,7 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
-## Paper 1.27.0 (draft; not deployed)
+## Paper 1.27.1
+- Minigame Tournament and Race Night choose a different game from the previous week. The tournament can also pick races, ranked by fastest time.
+
+## Paper 1.27.0 (VIP source draft)
 - Permanent VIP delivery through the existing DiscordSRV bot: Booster, Twitch Subscriber or staff-approved Discord VIP eligibility is retained before linking, then delivered once to one linked Minecraft account. Ending support or unlinking never removes VIP. Existing direct permanent Minecraft VIP memberships can backfill Discord VIP without changing other ranks or primary groups.
 - Starts in audit-only mode. Owner review and live Discord/LuckPerms rollout checks are still required before release.
 

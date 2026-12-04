@@ -66,8 +66,9 @@ tournament:
   announce-hours-before: 24
   reminder-minutes-before: 15
   prizes: [3000, 1500, 750]
-  # One picked each week (names as the minigames report wins).
-  games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena]
+  # One picked each week from these games AND race-night.games; names must match the reported scores.
+  # Each pool must offer a different game from the previous selection.
+  games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena, Mob Arena, Prop Hunt, Death Tag, Turf Wars]
 
 race-night:
   enabled: true
