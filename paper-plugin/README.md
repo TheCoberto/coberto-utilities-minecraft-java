@@ -74,8 +74,11 @@ Setup: make a webhook for the channel, run `/market webhook <url>` in the consol
 
 The Spending today section always shows Blackjack, including zero hands after midnight. Completed or forfeited hands update the hand count, wagers and payouts on the next board refresh.
 
+## Chat Toggle
+`/chattoggle` (aliases `/deafen`, `/togglechat`; `on`/`off` to set it) hides other players' chat messages from you. It takes you out of the chat event's viewers at HIGHEST priority, so only player chat is hidden: your own messages, `/msg`, broadcasts, staff and event messages aren't chat events and still show. Saved on the player (PersistentDataContainer, `cobertoutilities:chat_hidden`), so it lasts across logins, with a reminder on join.
+
 ## Permissions
-`cobertoutilities.admin` (op by default) for `/utilitiesgive`, `/activity*`, `/crates`, `/music`, `/musicskip`, `/cleanup`, `/kingdomboard`, `/market` and changing any Prank Button. `cobertoutilities.classes.admin` (op by default) for `/class` and `/setclass`. `cobertoutilities.clanrestore` (everyone by default) for `/clanrestore`.
+`cobertoutilities.admin` (op by default) for `/utilitiesgive`, `/activity*`, `/crates`, `/music`, `/musicskip`, `/cleanup`, `/kingdomboard`, `/market` and changing any Prank Button. `cobertoutilities.classes.admin` (op by default) for `/class` and `/setclass`. `cobertoutilities.clanrestore` (everyone by default) for `/clanrestore`. `cobertoutilities.chattoggle` (everyone by default) for `/chattoggle`.
 
 If another plugin uses the same command name, use the `cobertoutilities:` prefix, like `/cobertoutilities:crates`.
 
