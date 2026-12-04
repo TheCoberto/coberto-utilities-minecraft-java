@@ -87,3 +87,13 @@ race-night:
 # {player} and {event} are filled in. Empty turns it off.
 hall-of-fame:
   command: 'winnersclub add {player} {event}'
+
+# ---------- Other events: run elsewhere, listed on the board and in /event ----------
+# Each repeats every every-days from first (local time, timezone above) and shows as ON NOW for
+# length-days. Nothing runs here; it's only listed, so everything is in one place.
+other-events:
+  - title: "🗳️ Legacy Worlds Vote"
+    first: "2026-12-13 20:00"
+    every-days: 14
+    length-days: 7
+    note: "Pick the next Legacy World: join the Legacy Worlds (Bedrock, /legacy) and type /vote."

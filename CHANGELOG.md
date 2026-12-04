@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.29.0
+- The Event History board and `/event` can list events that run somewhere else (`other-events` in `weekly-event.yml`): a title, a first date, how often it repeats and how long it lasts. The Legacy Worlds vote is the first: it shows when it opens, then as ON NOW until the world changes.
+
 ## Paper 1.28.0
 - `/chattoggle` (also `/deafen`) hides other players' chat messages from you, and turns them back on. Private messages, announcements and event messages still show. It stays on across logins, with a reminder when you join.
 

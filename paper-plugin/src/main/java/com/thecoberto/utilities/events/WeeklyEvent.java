@@ -431,6 +431,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		for (List<String> part : List.of(war.status(), crates.status(), tournament.status(), race.status())) {
 			for (String line : part) if (includeOff || !line.endsWith(": off")) lines.add(line);
 		}
+		lines.addAll(OtherEvents.status(settings, Instant.now().getEpochSecond(), zone()));   // events run elsewhere
 		return lines;
 	}
 
