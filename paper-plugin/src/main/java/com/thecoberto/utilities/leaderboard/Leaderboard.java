@@ -150,6 +150,9 @@ public final class Leaderboard implements TabExecutor, Listener {
 		Set<String> hidden = new HashSet<>();
 		for (String n : settings.getStringList("hidden-players")) hidden.add(n.toLowerCase(Locale.ROOT));
 		double minHours = settings.getDouble("min-playtime-minutes", 30) / 60.0;
+		// Players who haven't been on for this many days drop off the board (0 = keep everyone).
+		int inactiveDays = settings.getInt("inactive-days", 90);
+		long seenAfter = inactiveDays > 0 ? System.currentTimeMillis() - inactiveDays * 86_400_000L : 0;
 		Claims claims = Claims.find();
 		Set<UUID> online = new HashSet<>();
 		for (Player p : Bukkit.getOnlinePlayers()) {
@@ -160,6 +163,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 		for (OfflinePlayer p : Bukkit.getOfflinePlayers()) {
 			String name = p.getName();
 			if (name == null || hidden.contains(name.toLowerCase(Locale.ROOT))) continue;
+			if (seenAfter > 0 && !online.contains(p.getUniqueId()) && p.getLastSeen() < seenAfter) continue;
 			Vanilla v = vanilla.computeIfAbsent(p.getUniqueId(), id -> read(p));
 			if (v.playTicks() / 20.0 / 3600.0 < minHours) continue;
 			int[] c = claims == null ? new int[]{-1, -1} : claims.of(p.getUniqueId());

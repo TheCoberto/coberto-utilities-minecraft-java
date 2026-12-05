@@ -29,6 +29,8 @@ top: 5
 
 # Players need at least this much playtime to be ranked (keeps out people who joined once).
 min-playtime-minutes: 30
+# Players who haven't joined in this many days are left off the board (0 = keep everyone).
+inactive-days: 90
 # Kept off the board (staff, test accounts). Names, any case.
 hidden-players: []
 
