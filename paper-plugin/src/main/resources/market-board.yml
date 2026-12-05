@@ -51,6 +51,9 @@ blackjack:
   post-natural-wins: true
 
 # Prices dynamic pricing has moved away from the shop's normal prices.
+# Market District stalls and what they sell, from stall-listings.yml (written by the server's
+# Skript stall scanner, stall_listings.sk).
+show-stalls: true
 show-price-moves: true
 price-moves: 8
 # Smaller moves than this aren't listed.

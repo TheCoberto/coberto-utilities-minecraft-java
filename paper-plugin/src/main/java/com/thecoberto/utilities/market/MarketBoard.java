@@ -306,6 +306,10 @@ public final class MarketBoard implements TabExecutor {
 			fields.add(field("🧾 Spending today", spendingSummary(Spending.get().today()), false));
 		}
 
+		if (settings.getBoolean("show-stalls", true)) {
+			fields.add(field("🏪 Player Stalls · /warp market", stallsField(), false));
+		}
+
 		if (settings.getBoolean("show-price-moves", true) && shop != null) {
 			int moves = Math.max(1, Math.min(15, settings.getInt("price-moves", 8)));
 			List<String[]> down = new ArrayList<>(), up = new ArrayList<>();
@@ -324,6 +328,47 @@ public final class MarketBoard implements TabExecutor {
 		e.put("footer", Map.of("text", "Today's numbers start over at midnight · Last change"));
 		e.put("timestamp", Instant.ofEpochSecond(System.currentTimeMillis() / 60000 * 60).toString());
 		return e;
+	}
+
+	/**
+	 * The Market District stalls and what they sell, from stall-listings.yml (written by the server's
+	 * Skript stall scanner): stalls.&lt;n&gt;.owner and stalls.&lt;n&gt;.listings (one line per shop sign).
+	 */
+	private String stallsField() {
+		java.io.File file = new java.io.File(plugin.getDataFolder(), "stall-listings.yml");
+		String none = "*No player shops yet.* Claim a free stall with `/stall claim`: no fees, unlike the Auction House.";
+		if (!file.exists()) return none;
+		org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+		org.bukkit.configuration.ConfigurationSection stalls = y.getConfigurationSection("stalls");
+		if (stalls == null || stalls.getKeys(false).isEmpty()) return none;
+		StringBuilder b = new StringBuilder();
+		List<String> keys = new ArrayList<>(stalls.getKeys(false));
+		keys.sort(java.util.Comparator.comparingInt(k -> {
+			try { return Integer.parseInt(k); } catch (NumberFormatException ex) { return 99; }
+		}));
+		for (String k : keys) {
+			String owner = stalls.getString(k + ".owner", "?");
+			List<String> listings = stalls.getStringList(k + ".listings");
+			String head = "**Stall " + k + "** · " + escape(owner) + "\n";
+			if (b.length() + head.length() > 980) break;
+			b.append(head);
+			if (listings.isEmpty()) {
+				b.append("  *Nothing for sale yet*\n");
+				continue;
+			}
+			int shown = 0;
+			for (String l : listings) {
+				String line = "  " + escape(l) + "\n";
+				if (b.length() + line.length() > 980 || shown >= 6) {
+					b.append("  *…and more at the stall*\n");
+					break;
+				}
+				b.append(line);
+				shown++;
+			}
+		}
+		if (b.length() + 60 < 1024) b.append("-# No fees at stalls. Free stalls: `/stall claim`");
+		return b.toString();
 	}
 
 	static String spendingSummary(Spending.Ledger day) {

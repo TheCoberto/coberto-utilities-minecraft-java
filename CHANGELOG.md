@@ -2,6 +2,13 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.30.0
+- **Market Board: Player Stalls.** A new field lists the Market District stalls, their owners and what each sells, read from `stall-listings.yml` in the plugin folder (the server writes it). With no stalls it invites players to claim one (no fees, unlike the Auction House). `show-stalls` in market-board.yml.
+- **Black Market: quiet mode.** `announce` in black-market.yml (`/blackmarket announce <on|off>`): off stops the chat messages when Shady Pete appears (with the hint) and leaves, so players find him, hear about him, or check `/bm`.
+
+## Paper 1.29.1
+- Leaderboard: players who haven't joined in `inactive-days` (default 90) are left off.
+
 ## Paper 1.29.0
 - The Event History board and `/event` can list events that run somewhere else (`other-events` in `weekly-event.yml`): a title, a first date, how often it repeats and how long it lasts. The Legacy Worlds vote is the first: it shows when it opens, then as ON NOW until the world changes.
 

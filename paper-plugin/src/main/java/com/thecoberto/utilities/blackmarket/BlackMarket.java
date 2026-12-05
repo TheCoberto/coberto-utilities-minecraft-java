@@ -95,6 +95,8 @@ public final class BlackMarket implements Listener, TabExecutor {
 		var yaml = store.yaml;
 		yaml.addDefault("name", "Shady Pete");
 		yaml.addDefault("scam_chance", 0.05);
+		// Chat announcements when he appears (with the hint) and leaves. Off: players find him, hear about him, or use /bm.
+		yaml.addDefault("announce", true);
 		for (Good g : Good.values()) yaml.addDefault("prices." + g.id(), g.price);
 		yaml.options().copyDefaults(true);
 		open = yaml.getBoolean("state.open");
@@ -396,7 +398,8 @@ public final class BlackMarket implements Listener, TabExecutor {
 
 	// ---- chat ----
 
-	private static void broadcast(String text) {
+	private void broadcast(String text) {
+		if (!store.yaml.getBoolean("announce", true)) return;
 		Bukkit.broadcast(Msg.prefix("[Black Market]", SHADY).append(Component.text(text, NamedTextColor.GRAY, TextDecoration.ITALIC)));
 	}
 
@@ -406,6 +409,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 	}
 
 	private void broadcastHint() {
+		if (!store.yaml.getBoolean("announce", true)) return;
 		Bukkit.broadcast(Msg.prefix("[Black Market]", SHADY)
 				.append(hintMessage())
 				.append(Component.text(" Type /bm for details.", NamedTextColor.GRAY)));
@@ -417,7 +421,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 
 	// ---- /blackmarket ----
 
-	private static final List<String> ADMIN = List.of("addspot", "sethint", "removespot", "spots", "open", "close", "status", "price");
+	private static final List<String> ADMIN = List.of("addspot", "sethint", "removespot", "spots", "open", "close", "status", "price", "announce");
 
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -508,6 +512,14 @@ public final class BlackMarket implements Listener, TabExecutor {
 				store.save();
 				tell(sender, g.label + " now costs " + Money.format(amount) + ".");
 			}
+			case "announce" -> {
+				if (args.length == 2 && (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+					store.yaml.set("announce", args[1].equalsIgnoreCase("on"));
+					store.save();
+				}
+				tell(sender, "Chat announcements are " + (store.yaml.getBoolean("announce", true) ? "on" : "off")
+						+ ". /blackmarket announce <on|off>");
+			}
 			default -> Msg.error(sender, "/blackmarket [" + String.join("|", ADMIN) + "]");
 		}
 		return true;
@@ -521,6 +533,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 			String sub = args[0].toLowerCase(Locale.ROOT);
 			if (sub.equals("sethint") || sub.equals("removespot") || sub.equals("open")) return Msg.matching(spots(), args[1]);
 			if (sub.equals("price")) return Msg.matching(List.of(Good.values()).stream().map(Good::id).toList(), args[1]);
+			if (sub.equals("announce")) return Msg.matching(List.of("on", "off"), args[1]);
 		}
 		return List.of();
 	}
