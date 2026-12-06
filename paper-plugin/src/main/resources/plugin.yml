@@ -115,7 +115,7 @@ commands:
     aliases: [smenu]
   blackmarket:
     description: 'Where the Black Market dealer was last seen (admins: set his spots, prices and stock)'
-    usage: /blackmarket [addspot|sethint|removespot|spots|open|close|status|price]
+    usage: /blackmarket [addspot|sethint|removespot|spots|open|close|status|price|announce|key]
     aliases: [bm]
   facemoon:
     description: Face Moon settings (some nights the moon is TheCoberto's face)
