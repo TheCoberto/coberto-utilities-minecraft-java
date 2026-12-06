@@ -53,7 +53,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * The Black Market: a shady dealer who shows up at dusk at one of the saved
  * spots (in a puff of smoke, with a hint in chat), sells a few illegal goods
  * in limited stock, and vanishes at sunrise. Each night he picks a different
- * spot and new stock. He's a wandering trader with no AI that this plugin
+ * spot and new stock. On some nights he also sells a Stolen Key (its own slot
+ * and its own count, never one of the goods), which runs a console command for
+ * the buyer. He's a wandering trader with no AI that this plugin
  * spawns and removes itself, so no NPC plugin is needed.
  */
 public final class BlackMarket implements Listener, TabExecutor {
@@ -71,6 +73,10 @@ public final class BlackMarket implements Listener, TabExecutor {
 	private String spot;
 	private String lastSpot;
 	private UUID npc;
+	/** Tonight is a Stolen Key night; how many are left; how many each player bought tonight. */
+	private boolean keyNight;
+	private int keysLeft;
+	private final Map<UUID, Integer> keysBought = new HashMap<>();
 
 	public BlackMarket(JavaPlugin plugin) {
 		this.plugin = plugin;
@@ -98,6 +104,16 @@ public final class BlackMarket implements Listener, TabExecutor {
 		// Chat announcements when he appears (with the hint) and leaves. Off: players find him, hear about him, or use /bm.
 		yaml.addDefault("announce", true);
 		for (Good g : Good.values()) yaml.addDefault("prices." + g.id(), g.price);
+		// The Stolen Key: on `chance` of his nights it's in his menu, apart from the goods. Buying one
+		// runs `command` from the console ({player} is the buyer). state.key.out tells the server's
+		// own scripts that tonight is a key night (the lockbox it opens is placed by them).
+		yaml.addDefault("stolen_key.enabled", true);
+		yaml.addDefault("stolen_key.name", "Stolen Key");
+		yaml.addDefault("stolen_key.chance", 0.4);
+		yaml.addDefault("stolen_key.price", 1500.0);
+		yaml.addDefault("stolen_key.stock", 5);
+		yaml.addDefault("stolen_key.per_player", 2);
+		yaml.addDefault("stolen_key.command", "phoenixcrates giveKey lockbox {player} 1 -s");
 		yaml.options().copyDefaults(true);
 		open = yaml.getBoolean("state.open");
 		spot = yaml.getString("state.spot");
@@ -110,6 +126,16 @@ public final class BlackMarket implements Listener, TabExecutor {
 			Good g = Good.byId(key);
 			if (g != null) stock.put(g, s.getInt(key));
 		}
+		keyNight = yaml.getBoolean("state.key.out");
+		keysLeft = yaml.getInt("state.key.left");
+		keysBought.clear();
+		ConfigurationSection b = yaml.getConfigurationSection("state.key.bought");
+		if (b != null) for (String key : b.getKeys(false)) {
+			try {
+				keysBought.put(UUID.fromString(key), b.getInt(key));
+			} catch (IllegalArgumentException ignored) {
+			}
+		}
 		store.save();
 	}
 
@@ -121,6 +147,10 @@ public final class BlackMarket implements Listener, TabExecutor {
 		yaml.set("state.dealer", npc == null ? null : npc.toString());
 		yaml.set("state.stock", null);
 		stock.forEach((g, n) -> yaml.set("state.stock." + g.id(), n));
+		yaml.set("state.key", null);
+		yaml.set("state.key.out", keyNight);
+		yaml.set("state.key.left", keysLeft);
+		keysBought.forEach((id, n) -> yaml.set("state.key.bought." + id, n));
 		store.save();
 	}
 
@@ -174,6 +204,9 @@ public final class BlackMarket implements Listener, TabExecutor {
 		spot = at;
 		open = true;
 		rollStock();
+		ConfigurationSection key = store.yaml.getConfigurationSection("stolen_key");
+		setKeyNight(key != null && key.getBoolean("enabled", true)
+				&& ThreadLocalRandom.current().nextDouble() < key.getDouble("chance", 0.4));
 		spawnDealer(true);
 		save();
 		broadcastHint();
@@ -198,6 +231,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 		open = false;
 		lastSpot = spot;
 		npc = null;
+		setKeyNight(false);
 		save();
 		if (announce) broadcast(name() + " slipped away with the dawn. Come back after dark.");
 	}
@@ -217,6 +251,17 @@ public final class BlackMarket implements Listener, TabExecutor {
 				stock.put(g, r.nextInt(g.min, g.max + 1));
 			}
 		}
+	}
+
+	/** Starts (full stock, nobody has bought yet) or ends tonight's Stolen Key sale. */
+	private void setKeyNight(boolean on) {
+		keyNight = on;
+		keysLeft = on ? Math.max(0, store.yaml.getInt("stolen_key.stock", 5)) : 0;
+		keysBought.clear();
+	}
+
+	private String keyName() {
+		return store.yaml.getString("stolen_key.name", "Stolen Key");
 	}
 
 	// ---- the dealer ----
@@ -301,6 +346,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 
 	private static final class Shop implements InventoryHolder {
 		final Map<Integer, Good> slots = new HashMap<>();
+		int keySlot = -1;
 		Inventory inventory;
 
 		@Override
@@ -328,6 +374,10 @@ public final class BlackMarket implements Listener, TabExecutor {
 			shop.slots.put(slot, g);
 			inv.setItem(slot, icon(g, stock.get(g)));
 		}
+		if (keyNight) { // bottom row, apart from the goods
+			shop.keySlot = 22;
+			inv.setItem(22, keyIcon(player));
+		}
 		player.openInventory(inv);
 		player.playSound(player.getLocation(), Sound.ENTITY_WANDERING_TRADER_AMBIENT, 1f, 0.8f);
 	}
@@ -347,6 +397,59 @@ public final class BlackMarket implements Listener, TabExecutor {
 		return stack;
 	}
 
+	private ItemStack keyIcon(Player player) {
+		ItemStack stack = new ItemStack(Material.TRIPWIRE_HOOK);
+		ItemMeta meta = stack.getItemMeta();
+		meta.displayName(Component.text(keyName(), SHADY).decoration(TextDecoration.ITALIC, false));
+		meta.setEnchantmentGlintOverride(true);
+		int each = store.yaml.getInt("stolen_key.per_player", 2);
+		int more = Math.max(0, each - keysBought.getOrDefault(player.getUniqueId(), 0));
+		List<Component> lore = new ArrayList<>();
+		lore.add(Component.text("Opens my lockbox. It's close by.", NamedTextColor.GRAY));
+		lore.add(Component.text("Kept on you, not in your pockets.", NamedTextColor.GRAY));
+		lore.add(Component.empty());
+		lore.add(Component.text("Price: " + Money.format(store.yaml.getDouble("stolen_key.price", 1500)), NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+		if (keysLeft <= 0) lore.add(Component.text("Sold out", NamedTextColor.RED).decoration(TextDecoration.ITALIC, false));
+		else {
+			lore.add(Component.text("Left tonight: " + keysLeft, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
+			lore.add(Component.text(more > 0 ? "You can buy " + more + " more tonight" : "That's all you get tonight", more > 0 ? NamedTextColor.GRAY : NamedTextColor.RED)
+					.decoration(TextDecoration.ITALIC, false));
+		}
+		meta.lore(lore);
+		stack.setItemMeta(meta);
+		return stack;
+	}
+
+	private void buyKey(Player player) {
+		if (!open || !keyNight) return;
+		if (keysLeft <= 0) {
+			Msg.error(player, "Sold out. Come back another night.");
+			return;
+		}
+		int each = store.yaml.getInt("stolen_key.per_player", 2);
+		int had = keysBought.getOrDefault(player.getUniqueId(), 0);
+		if (had >= each) {
+			Msg.error(player, "That's enough keys for you tonight.");
+			return;
+		}
+		double price = store.yaml.getDouble("stolen_key.price", 1500);
+		if (!Money.take(player, price)) {
+			Msg.error(player, "You can't afford that. " + name() + " doesn't do credit.");
+			player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
+			return;
+		}
+		keysLeft--;
+		keysBought.put(player.getUniqueId(), had + 1);
+		save();
+		String command = store.yaml.getString("stolen_key.command", "").replace("{player}", player.getName());
+		if (!command.isBlank()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+		plugin.getLogger().info("Black Market: " + player.getName() + " bought a " + keyName() + " for " + Money.format(price) + " (" + keysLeft + " left).");
+		player.sendMessage(Msg.prefix("[Black Market]", SHADY).append(Component.text(
+				"One " + keyName() + " for " + Money.format(price) + ". You didn't get it from me. Right-click the lockbox near "
+						+ name() + " to use it (/keys shows your keys).", NamedTextColor.GRAY)));
+		player.playSound(player.getLocation(), Sound.ENTITY_WANDERING_TRADER_YES, 1f, 0.8f);
+	}
+
 	@EventHandler
 	public void onClick(InventoryClickEvent event) {
 		if (!(event.getView().getTopInventory().getHolder() instanceof Shop shop)) return;
@@ -354,8 +457,10 @@ public final class BlackMarket implements Listener, TabExecutor {
 		if (!(event.getWhoClicked() instanceof Player player)) return;
 		if (event.getClickedInventory() != event.getView().getTopInventory()) return;
 		Good g = shop.slots.get(event.getSlot());
-		if (g == null) return;
-		buy(player, g);
+		boolean key = event.getSlot() == shop.keySlot;
+		if (g == null && !key) return;
+		if (key) buyKey(player);
+		else buy(player, g);
 		Bukkit.getScheduler().runTask(plugin, () -> {
 			if (open && player.getOpenInventory().getTopInventory().getHolder() == shop) openShop(player);
 		});
@@ -421,7 +526,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 
 	// ---- /blackmarket ----
 
-	private static final List<String> ADMIN = List.of("addspot", "sethint", "removespot", "spots", "open", "close", "status", "price", "announce");
+	private static final List<String> ADMIN = List.of("addspot", "sethint", "removespot", "spots", "open", "close", "status", "price", "announce", "key");
 
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -499,6 +604,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 			case "status" -> {
 				tell(sender, open ? "Open at " + spot + "." : "Closed. Last spot: " + (lastSpot == null ? "none" : lastSpot) + ".");
 				stock.forEach((g, n) -> tell(sender, g.label + ": " + n + " left at " + Money.format(price(g))));
+				tell(sender, keyName() + ": " + (keyNight ? keysLeft + " left at " + Money.format(store.yaml.getDouble("stolen_key.price", 1500)) : "not tonight"));
 				tell(sender, "Scam chance: " + Math.round(store.yaml.getDouble("scam_chance") * 100) + "% (items up to " + Money.format(SCAM_LIMIT) + ")");
 			}
 			case "price" -> {
@@ -511,6 +617,17 @@ public final class BlackMarket implements Listener, TabExecutor {
 				store.yaml.set("prices." + g.id(), (double) amount);
 				store.save();
 				tell(sender, g.label + " now costs " + Money.format(amount) + ".");
+			}
+			case "key" -> {
+				if (args.length == 2 && (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+					if (!open) {
+						tell(sender, "He isn't out.");
+						return true;
+					}
+					setKeyNight(args[1].equalsIgnoreCase("on"));
+					save();
+				}
+				tell(sender, keyName() + " tonight: " + (keyNight ? "yes, " + keysLeft + " left" : "no") + ". /blackmarket key <on|off>");
 			}
 			case "announce" -> {
 				if (args.length == 2 && (args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
@@ -533,7 +650,7 @@ public final class BlackMarket implements Listener, TabExecutor {
 			String sub = args[0].toLowerCase(Locale.ROOT);
 			if (sub.equals("sethint") || sub.equals("removespot") || sub.equals("open")) return Msg.matching(spots(), args[1]);
 			if (sub.equals("price")) return Msg.matching(List.of(Good.values()).stream().map(Good::id).toList(), args[1]);
-			if (sub.equals("announce")) return Msg.matching(List.of("on", "off"), args[1]);
+			if (sub.equals("announce") || sub.equals("key")) return Msg.matching(List.of("on", "off"), args[1]);
 		}
 		return List.of();
 	}

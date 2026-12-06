@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.32.0
+- **Black Market: the Stolen Key.** On some nights (`stolen_key.chance` in black-market.yml, default 40%) Shady Pete's menu has a Stolen Key in its own slot under the goods. It has its own count (`stock`, default 5 a night) and a per-player limit (`per_player`, default 2), never takes the place of a good and is never swapped for dirt. Buying one takes `price` (default $1,500) and runs `command` from the console with `{player}` as the buyer (default: a PhoenixCrates key for the `lockbox` crate). `state.key.out` in the file says whether tonight is a key night, for server scripts that place the lockbox. Staff: `/blackmarket key <on|off>` for tonight; `/blackmarket status` shows it. `stolen_key.enabled: false` turns it off.
+
 ## Paper 1.31.0
 - **Faction War records.** Wars won per faction and every player's all-time totals (wars played and won, kills, money earned, Control Point time, service, category stars, prize money) are kept for good in `faction-war-stats.yml`. `/event records` shows them, the Discord Event History board gets a **Faction War records** field, and the file's `board` lines feed the board at The Oasis.
 - **Reward receipts.** When a war ends, each player gets their own chat message listing exactly what they received (place prize, category bonus, Winner's Club access) and the total added to their balance. Players who were offline get it the next time they log in.
