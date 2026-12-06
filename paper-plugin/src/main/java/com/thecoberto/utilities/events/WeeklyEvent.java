@@ -60,7 +60,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	private static final List<String> SYSTEMS = List.of("war", "crates", "tournament", "race");
 
 	private final JavaPlugin plugin;
-	private final File settingsFile, dataFile;
+	private final File settingsFile, dataFile, recordsFile;
+	private final WarStats records = new WarStats();
 	private YamlConfiguration settings, data;
 
 	private final List<ControlPoint> points = new ArrayList<>();
@@ -78,6 +79,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		if (!settingsFile.exists()) plugin.saveResource("weekly-event.yml", false);
 		settings = YamlConfiguration.loadConfiguration(settingsFile);
 		data = YamlConfiguration.loadConfiguration(dataFile);
+		recordsFile = new File(plugin.getDataFolder(), "faction-war-stats.yml");
+		records.load(recordsFile);
 		loadPoints();
 		war = new FactionWar(this, points, WeeklyEvent::factionOf, WeeklyEvent::factionName);
 		crates = new CrateDrop(this, blocks);
@@ -168,6 +171,17 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		}
 	}
 
+	@Override public WarStats records() { return records; }
+
+	@Override
+	public void saveRecords() {
+		try {
+			records.save(recordsFile);
+		} catch (IOException e) {
+			plugin.getLogger().warning("Weekly Event: couldn't save faction-war-stats.yml: " + e);
+		}
+	}
+
 	@Override
 	public void discord(String heading, String text, int color, boolean ping) {
 		post(heading, text, color, ping, null);
@@ -251,6 +265,12 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		embed.put("title", "🏆 Event History");
 		embed.put("description", (history.isEmpty() ? "*No events yet.*" : String.join("\n", history)) + "\n\n**Coming up**\n" + upcoming);
 		embed.put("color", 0xF1C40F);
+		if (records.wars() > 0) {
+			Map<String, Object> field = new LinkedHashMap<>();
+			field.put("name", "⚔️ Faction War records (" + records.wars() + (records.wars() == 1 ? " war)" : " wars)"));
+			field.put("value", records.discord(WeeklyEvent::factionName, 5));
+			embed.put("fields", List.of(field));
+		}
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("username", settings.getString("webhook-name", "Kingdom Events"));
 		body.put("embeds", List.of(embed));
@@ -390,6 +410,12 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			if (war.battling()) p.sendMessage(prefix().append(Component.text("The Faction War is on! /event for the standings.", NamedTextColor.RED)));
 			if (tournament.running()) p.sendMessage(prefix().append(Component.text(tournament.title() + " is on right now! /event", NamedTextColor.GREEN)));
 			if (race.running()) p.sendMessage(prefix().append(Component.text(race.title() + " is on right now! /event", NamedTextColor.GREEN)));
+			// Faction War rewards paid while they were offline.
+			List<String> receipts = records.takeReceipts(p.getName());
+			if (!receipts.isEmpty()) {
+				for (String receipt : receipts) FactionWar.sendReceipt(p, receipt);
+				saveRecords();
+			}
 		}, 100L);
 	}
 
@@ -484,6 +510,32 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				// The top 5 players in each Faction War category.
 				sender.sendMessage(prefix().append(Component.text("Faction War top players:", NamedTextColor.YELLOW)));
 				for (String line : war.topPlayers(5)) sender.sendMessage(Component.text(" " + line, NamedTextColor.WHITE));
+			}
+			case "results" -> {
+				// The last Faction War: who got what, by faction.
+				if (records.lastResults().isEmpty()) {
+					sender.sendMessage(prefix().append(Component.text("No Faction War has finished yet.", NamedTextColor.GRAY)));
+					return true;
+				}
+				sender.sendMessage(prefix().append(Component.text("Last Faction War (" + records.lastTitle() + "): who got what", NamedTextColor.YELLOW)));
+				for (String line : records.lastResults()) {
+					sender.sendMessage(Component.text(" " + line, line.startsWith(" ") ? NamedTextColor.WHITE : NamedTextColor.GOLD));
+				}
+			}
+			case "records" -> {
+				// The all-time Faction War records: wars won, most wins, the best of each category.
+				sender.sendMessage(prefix().append(Component.text("Faction War records:", NamedTextColor.YELLOW)));
+				List<String> lines = new ArrayList<>(records.boardLines(5));
+				if (records.wars() > 0) {
+					// The top 5 of each category instead of the board's single leader.
+					lines = new ArrayList<>(lines.subList(0, lines.size() - 4));
+					lines.addAll(records.leaderLines(5));
+				}
+				String mine = sender instanceof Player p ? records.mine(p.getName()) : null;
+				if (mine != null) lines.add(mine);
+				for (String line : lines) {
+					sender.sendMessage(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand().deserialize(" " + line));
+				}
 			}
 			case "points" -> {
 				// Everyone: who holds each Control Point, where it is, and how far away.
@@ -701,10 +753,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (!sender.hasPermission(ADMIN)) return args.length == 1 ? Msg.matching(List.of("me", "top", "points"), args[0]) : List.of();
+		if (!sender.hasPermission(ADMIN)) return args.length == 1 ? Msg.matching(List.of("me", "top", "results", "records", "points"), args[0]) : List.of();
 		if (args.length == 1) {
 			List<String> all = new ArrayList<>(SYSTEMS);
-			all.addAll(List.of("me", "top", "points", "rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
+			all.addAll(List.of("me", "top", "results", "records", "points","rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
 			return Msg.matching(all, args[0]);
 		}
 		if (args.length == 2 && SYSTEMS.contains(args[0].toLowerCase(Locale.ROOT))) {

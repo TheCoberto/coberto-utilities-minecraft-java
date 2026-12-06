@@ -107,7 +107,7 @@ commands:
     permission: cobertoutilities.chattoggle
   weeklyevent:
     description: Weekly events - Faction War, Crate Drop, Minigame Tournament, Race Night
-    usage: /weeklyevent [war|crates|tournament|race <on|off|start|stop>|points|rebuildpoint <name>|board|webhook <url>|reload]
+    usage: /weeklyevent [me|top|results|records|war|crates|tournament|race <on|off|start|stop>|points|rebuildpoint <name>|board|webhook <url>|reload]
     aliases: [event, events]
   servermenu:
     description: Open the Compass Menu without a compass

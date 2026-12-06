@@ -2,6 +2,12 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.31.0
+- **Faction War records.** Wars won per faction and every player's all-time totals (wars played and won, kills, money earned, Control Point time, service, category stars, prize money) are kept for good in `faction-war-stats.yml`. `/event records` shows them, the Discord Event History board gets a **Faction War records** field, and the file's `board` lines feed the board at The Oasis.
+- **Reward receipts.** When a war ends, each player gets their own chat message listing exactly what they received (place prize, category bonus, Winner's Club access) and the total added to their balance. Players who were offline get it the next time they log in.
+- **Who got what.** When a war ends, a second post in the Event Updates thread lists every paid player by faction with their total and any bonus, and `/event results` shows the same for the last war.
+- The Faction War announcement now says the winning faction gets into the Winner's Club.
+
 ## Paper 1.30.0
 - **Market Board: Player Stalls.** A new field lists the Market District stalls, their owners and what each sells, read from `stall-listings.yml` in the plugin folder (the server writes it). With no stalls it invites players to claim one (no fees, unlike the Auction House). `show-stalls` in market-board.yml.
 - **Black Market: quiet mode.** `announce` in black-market.yml (`/blackmarket announce <on|off>`): off stops the chat messages when Shady Pete appears (with the hint) and leaves, so players find him, hear about him, or check `/bm`.

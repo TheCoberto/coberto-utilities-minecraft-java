@@ -40,6 +40,12 @@ interface Host {
 	/** An event winner joins the Winner's Club and the Hall of Fame: runs hall-of-fame.command from the console. */
 	void champion(String player, String event);
 
+	/** The all-time Faction War records (faction-war-stats.yml). */
+	WarStats records();
+
+	/** Saves faction-war-stats.yml. */
+	void saveRecords();
+
 	/** Saves weekly-event-data.yml. */
 	void save();
 

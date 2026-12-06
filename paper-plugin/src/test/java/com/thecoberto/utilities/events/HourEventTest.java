@@ -155,6 +155,8 @@ final class HourEventTest {
 		@Override public void broadcast(Component message) {}
 		@Override public void history(String line) {}
 		@Override public void champion(String player, String event) {}
+		@Override public WarStats records() { return new WarStats(); }
+		@Override public void saveRecords() {}
 		@Override public void save() {}
 		@Override public void lockFactions(boolean lock) {}
 	}

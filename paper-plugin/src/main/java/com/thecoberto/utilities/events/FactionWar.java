@@ -280,18 +280,33 @@ final class FactionWar {
 					.append(minutes(t[2])).append(" held, ").append(Math.round(t[3])).append(" service)\n");
 		}
 		// Every helper paid by their faction's place (once per player, for the faction they helped).
+		// Each one's rewards are also kept as lines for their own receipt (sent below), and the war
+		// goes into the all-time records.
+		WarStats stats = host.records();
+		Map<String, List<String>> receipts = new LinkedHashMap<>();
+		Map<String, Double> received = new HashMap<>();
+		String[] places = {"1st", "2nd", "3rd"};
 		int paid = 0;
 		for (Map.Entry<String, double[]> e : rows.entrySet()) {
 			String[] key = e.getKey().split("\t", 2);
 			double[] r = e.getValue();
 			if (r[0] + r[1] + r[2] + r[3] <= 0) continue;
 			int place = ranked.indexOf(key[1]);
-			if (place == 0) host.champion(key[0], "Faction War " + factionName.apply(key[1])); // everyone who helped the winning faction
+			stats.played(key[0], r, place == 0, !receipts.containsKey(key[0]));
+			List<String> mine = receipts.computeIfAbsent(key[0], k -> new ArrayList<>());
+			if (place == 0) {
+				host.champion(key[0], "Faction War " + factionName.apply(key[1])); // everyone who helped the winning faction
+				mine.add("Winner's Club access until the next war's winners take over (/winnersclub)");
+			}
 			if (place < 0 || place >= prizes.size() || !(prizes.get(place) instanceof Number n)) continue;
 			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(key[0]);
 			if (p != null && n.doubleValue() > 0) {
 				Money.give(p, n.doubleValue());
 				paid++;
+				stats.paid(key[0], n.doubleValue());
+				received.merge(key[0], n.doubleValue(), Double::sum);
+				mine.add(Money.format(n.doubleValue()) + " for helping " + factionName.apply(key[1]) + " finish "
+						+ (place < places.length ? places[place] : "#" + (place + 1)));
 			}
 		}
 		out.append("\n💵 ").append(paid).append(paid == 1 ? " player who helped was" : " players who helped were")
@@ -299,6 +314,7 @@ final class FactionWar {
 		// Category bonuses.
 		double bonus = host.settings("faction-war").getDouble("category-bonus", 1500);
 		List<String> tops = new ArrayList<>();
+		Map<String, List<String>> starNotes = new HashMap<>();
 		for (int c = 0; c < CATEGORY_NAMES.length; c++) {
 			Map<String, Double> perPlayer = new HashMap<>();
 			for (Map.Entry<String, double[]> e : rows.entrySet()) perPlayer.merge(e.getKey().split("\t", 2)[0], e.getValue()[c], Double::sum);
@@ -312,21 +328,70 @@ final class FactionWar {
 			}
 			if (top == null) continue;
 			OfflinePlayer p = Bukkit.getOfflinePlayerIfCached(top);
-			if (p != null && bonus > 0) Money.give(p, bonus);
+			stats.star(top);
+			if (p != null && bonus > 0) {
+				starNotes.computeIfAbsent(top, k -> new ArrayList<>()).add("top " + CATEGORY_NAMES[c].replaceAll("[^\\p{L}\\p{N} ]", "").trim());
+				Money.give(p, bonus);
+				stats.paid(top, bonus);
+				received.merge(top, bonus, Double::sum);
+				receipts.computeIfAbsent(top, k -> new ArrayList<>()).add(Money.format(bonus) + " bonus for being the top player in "
+						+ CATEGORY_NAMES[c].replaceAll("[^\\p{L}\\p{N} ]", "").trim());
+			}
 			String amount = c == 0 ? Math.round(best) + " kills" : c == 1 ? Money.format(best) : c == 2 ? minutes(best) : Math.round(best) + " service";
 			out.append("⭐ ").append(CATEGORY_NAMES[c]).append(": **").append(top).append("** (").append(amount).append(")")
 					.append(bonus > 0 ? " · +" + Money.format(bonus) : "").append('\n');
 			tops.add(top);
 		}
 		String winner = ranked.get(0);
+		stats.warWon(winner);
 		host.update("🏁 Faction War: " + factionName.apply(winner) + " wins!", out.toString(), 0xF1C40F, false);
 		host.broadcast(Component.text("The Faction War is over! " + factionName.apply(winner) + " wins!", NamedTextColor.GOLD));
 		host.fanfare(factionName.apply(winner) + " wins!", NamedTextColor.GOLD, "The Faction War is over", "event.raid.horn");
 		for (String line : out.toString().split("\n")) {
 			if (!line.isBlank()) Bukkit.broadcast(Component.text(" " + line.replace("**", ""), NamedTextColor.WHITE));
 		}
+		// Each player's own receipt: right now if they're online, or the next time they log in.
+		receipts.forEach((name, lines) -> {
+			if (lines.isEmpty()) return;
+			double total = received.getOrDefault(name, 0.0);
+			String receipt = "Your Faction War rewards (" + factionName.apply(winner) + " won): " + String.join("; ", lines)
+					+ (total > 0 ? ". " + Money.format(total) + " was added to your balance." : ".");
+			Player online = host.onlinePlayer(name);
+			if (online != null) sendReceipt(online, receipt);
+			else stats.owe(name, receipt);
+		});
+		// Who got what, by faction: kept as the last war's results (/event results) and posted to Discord.
+		List<String> results = new ArrayList<>();
+		StringBuilder who = new StringBuilder();
+		for (int i = 0; i < ranked.size() && i < 3; i++) {
+			String f = ranked.get(i);
+			double prize = i < prizes.size() && prizes.get(i) instanceof Number n ? n.doubleValue() : 0;
+			String head = medals[i] + " " + factionName.apply(f) + " · " + Money.format(prize) + " each" + (i == 0 ? " + Winner's Club" : "");
+			results.add(head);
+			who.append(i == 0 ? "" : "\n").append("**").append(head).append("**\n");
+			for (Map.Entry<String, double[]> e : rows.entrySet()) {
+				String[] key = e.getKey().split("\t", 2);
+				double[] r = e.getValue();
+				if (!key[1].equals(f) || r[0] + r[1] + r[2] + r[3] <= 0) continue;
+				List<String> notes = starNotes.getOrDefault(key[0], List.of());
+				String line = key[0] + ": " + Money.format(received.getOrDefault(key[0], 0.0))
+						+ (notes.isEmpty() ? "" : " (+" + Money.format(bonus * notes.size()) + " " + String.join(", ", notes) + ")");
+				results.add(" • " + line);
+				who.append("• ").append(WarStats.escape(line)).append('\n');
+			}
+		}
+		String day = java.time.ZonedDateTime.now(host.zone()).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US));
+		stats.lastResults(day + " · " + factionName.apply(winner) + " won", results);
+		host.update("💵 Faction War: who got what", who.toString(), 0x2ECC71, false);
+		host.saveRecords();
 		host.history("⚔️ Faction War: 🥇 " + factionName.apply(winner) + (tops.isEmpty() ? "" : " · stars: " + String.join(", ", tops)));
 		host.save();
+	}
+
+	/** A player's own reward receipt, in chat with a sound (the results broadcast doesn't say who was paid what). */
+	static void sendReceipt(Player p, String receipt) {
+		p.sendMessage(Component.text("[Weekly Event] ", NamedTextColor.GOLD).append(Component.text(receipt, NamedTextColor.GREEN)));
+		p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 	}
 
 
@@ -576,7 +641,8 @@ final class FactionWar {
 
 	String prizeText() {
 		return "Everyone who helps is paid by their faction's place: " + prizeAmounts() + ". The top player in each category gets "
-				+ Money.format(host.settings("faction-war").getDouble("category-bonus", 1500)) + " more.";
+				+ Money.format(host.settings("faction-war").getDouble("category-bonus", 1500))
+				+ " more. Everyone who helps the winning faction gets into the Winner's Club until the next war ends.";
 	}
 
 	static String minutes(double seconds) {
