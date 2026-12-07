@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.37.1
+- **Fixed: `/market sticky` showed `\n` as text.** Line breaks written as `\n` are now real line breaks, as in `/market announce`.
+
 ## Paper 1.37.0
 - **Market Board: messages that are posted once and then edited.** New `/market sticky <name> <text>`: the first time it posts a message in the market channel, and every time after that it edits that same message (one per name; a deleted one is posted again). The server's NPC shops use it for their daily stock, which used to be a new post per shop every day.
 
