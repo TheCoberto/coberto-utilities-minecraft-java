@@ -13,8 +13,8 @@ Players have no mods, so the Fabric mod's new blocks are vanilla blocks placed f
 
 | Block | Looks like |
 | --- | --- |
-| `crate` | Barrel |
-| `spooky_crate` | Carved pumpkin |
+| `crate` | Barrel, as a wooden loot crate with the server resource pack |
+| `spooky_crate` | Carved pumpkin, as a haunted crate with the server resource pack |
 | `holiday_crate` | Red concrete, as a wrapped present with the server resource pack |
 | `music_selector` | Jukebox |
 | `prank_button` | Crimson button |
@@ -39,7 +39,7 @@ Players earn Money for every so many minutes they're active. Off by default. The
 Hide crates around the map for events. Using one pops out random loot and the crate disappears. Finding an Elytra or Heavy Core is announced to everyone. `/crates` lists them in chat; click one to see its loot with each item's chance, then click to change or remove items. Or type:
 - `/crates <crate> add <item> <weight> [min] [max]`, `/crates <crate> remove <item>`, `/crates <crate> items <least> <most>`, `/crates <crate> reset`.
 
-The Holiday Crate looks like a wrapped present with [Coberto's Server Resource Pack](https://github.com/TheCoberto/server-resource-pack) (an item display over the block, with custom model data 4501; Bedrock players see it through the GeyserDisplayEntity extension), and sparkles when a player is near (`holiday_crate_sparkle` in `config.yml`). Set `blocks.holiday_crate: PLAYER_HEAD` for a small present head that needs no pack.
+Each crate gets its own look with [Coberto's Server Resource Pack](https://github.com/TheCoberto/server-resource-pack): an item display over the block, with custom model data 4501 (Holiday Crate, a wrapped present), 4502 (Crate) or 4503 (Spooky Crate). Bedrock players see it through the GeyserDisplayEntity extension. Crates sparkle when a player is near (`crate_sparkle` in `config.yml`). Set `blocks.holiday_crate: PLAYER_HEAD` for a small present head that needs no pack.
 
 ## Music Selector
 Players use it to pay and queue a song. It plays like a jukebox, heard only nearby, with a floating "Now Playing" label. Each selector has its own queue; each player waits 2:30 between songs. Operators get Settings, Skip and Stop in the menu, or use `/music` (price, per-song prices, cooldown, queue size, which songs can be queued, and an autoplay loop) and `/musicskip`. The songs are the vanilla music discs.
