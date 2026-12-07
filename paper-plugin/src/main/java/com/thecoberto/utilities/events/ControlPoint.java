@@ -61,6 +61,7 @@ final class ControlPoint {
 	private Location center;
 	private String owner = "";
 	private String capturing = "";
+	private java.util.List<String> capturers = new java.util.ArrayList<>();
 	private int progress;
 	int captureSeconds = 10;
 
@@ -84,6 +85,18 @@ final class ControlPoint {
 
 	void owner(String owner) {
 		this.owner = owner == null ? "" : owner;
+	}
+
+	/**
+	 * The Fighters who were in the ring when the owner captured the point. They keep earning its
+	 * hold time for as long as their faction holds it, even after they walk away.
+	 */
+	java.util.List<String> capturers() {
+		return capturers;
+	}
+
+	void capturers(java.util.List<String> names) {
+		capturers = new java.util.ArrayList<>(names);
 	}
 
 	/** "Oasis Point (110, -60)". */
@@ -173,6 +186,7 @@ final class ControlPoint {
 	void reset() {
 		owner = "";
 		capturing = "";
+		capturers.clear();
 		progress = 0;
 		paint();
 	}
@@ -238,6 +252,7 @@ final class ControlPoint {
 			nearby(Component.text(factionName.apply(leader) + " is capturing " + name + ": " + progress + "/" + needed, NamedTextColor.YELLOW));
 			if (progress >= needed) {
 				owner = leader;
+				capturers = new java.util.ArrayList<>(inRing.getOrDefault(leader, java.util.List.of()));
 				capturing = "";
 				progress = 0;
 				paint();

@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.35.0
+- **Faction War: Control Point time goes to whoever captured the point.** The Fighters in the ring when a point is captured now earn its time for every second their faction holds it, even after they leave. Before, a player only earned time while standing in the ring of a point their faction already held, so capturing all three points and holding them all week could show as a few seconds. Teammates still earn time for the seconds they stand in a held point's ring. The capturers are saved with the war (`capturers` in weekly-event-data.yml), so restarts don't lose them. The faction's own total is unchanged.
+
 ## Paper 1.34.0
 - **Crates and Spooky Crates get their own look too.** With the server resource pack (1.5.0; Bedrock pack 1.7.0) the Crate is a wooden loot crate and the Spooky Crate a haunted one, shown over the barrel or carved pumpkin the same way as the Holiday Crate (custom model data 4502 and 4503). Crates already placed get the look by themselves.
 - Every crate sparkles when a player is within 24 blocks: orange sparks on a Crate, blue soul flames on a Spooky Crate, white sparkles on a Holiday Crate. `crate_sparkle: false` in config.yml turns it off (it replaces `holiday_crate_sparkle`, which still works).

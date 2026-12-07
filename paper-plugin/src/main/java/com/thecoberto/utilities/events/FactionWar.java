@@ -418,7 +418,11 @@ final class FactionWar {
 			String owner = cp.tick();
 			if (owner.isEmpty()) continue;
 			factionHold.merge(owner, 1.0, Double::sum);
-			for (String name : cp.inRing.getOrDefault(owner, List.of())) row(name, owner)[2] += 1;
+			// A player's hold time: the Fighters who captured the point earn every second their faction
+			// holds it, and so does a teammate for the seconds they stand in its ring (once each).
+			Set<String> credited = new HashSet<>(cp.capturers());
+			credited.addAll(cp.inRing.getOrDefault(owner, List.of()));
+			for (String name : credited) row(name, owner)[2] += 1;
 		}
 		if (++ticks % 30 == 0) host.save();
 	}
@@ -627,7 +631,7 @@ final class FactionWar {
 		return "Four things count for your faction:\n"
 				+ "⚔️ **Kills** of players from other factions\n"
 				+ "💰 **Money earned** (jobs, selling, shops)\n"
-				+ "🚩 **Control Point time**: every second your faction holds a point (" + pts + "). Fighters capture a point by outnumbering the others in its ring.\n"
+				+ "🚩 **Control Point time**: every second your faction holds a point (" + pts + "). Fighters capture a point by outnumbering the others in its ring, and whoever captures it earns its time for as long as it's held.\n"
 				+ "🛠️ **Service**: 10 per Daily Bounty done at The Oasis, 1 per hostile mob killed (up to 100 a day; not from spawners). Peaceful players can help here too!\n"
 				+ "Each one ranks the factions (3, 2, 1 points). Most points wins.";
 	}
@@ -687,7 +691,10 @@ final class FactionWar {
 		List<String> holds = new ArrayList<>();
 		factionHold.forEach((f, s) -> holds.add(s + "\t" + f));
 		to.set("hold", holds);
-		for (ControlPoint cp : points) to.set("owners." + cp.regionId(), cp.owner());
+		for (ControlPoint cp : points) {
+			to.set("owners." + cp.regionId(), cp.owner());
+			to.set("capturers." + cp.regionId(), cp.capturers());
+		}
 	}
 
 	void load(ConfigurationSection from) {
@@ -724,6 +731,9 @@ final class FactionWar {
 			} catch (NumberFormatException ignored) {
 			}
 		}
-		for (ControlPoint cp : points) cp.owner(from.getString("owners." + cp.regionId(), ""));
+		for (ControlPoint cp : points) {
+			cp.owner(from.getString("owners." + cp.regionId(), ""));
+			cp.capturers(from.getStringList("capturers." + cp.regionId()));
+		}
 	}
 }
