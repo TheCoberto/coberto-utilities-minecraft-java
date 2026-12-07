@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.34.0
+- **Crates and Spooky Crates get their own look too.** With the server resource pack (1.5.0; Bedrock pack 1.7.0) the Crate is a wooden loot crate and the Spooky Crate a haunted one, shown over the barrel or carved pumpkin the same way as the Holiday Crate (custom model data 4502 and 4503). Crates already placed get the look by themselves.
+- Every crate sparkles when a player is within 24 blocks: orange sparks on a Crate, blue soul flames on a Spooky Crate, white sparkles on a Holiday Crate. `crate_sparkle: false` in config.yml turns it off (it replaces `holiday_crate_sparkle`, which still works).
+
 ## Paper 1.33.0
 - **Holiday Crate: a wrapped present.** The Holiday Crate is now a full block (red concrete by default) with the server resource pack's present look over it, the same way the Beverages machines and the Slot Machine get theirs (custom model data 4501; server resource pack 1.4.0, Bedrock pack 1.6.0 with GeyserDisplayEntity). Without the pack it's the plain block. Holiday Crates already placed as present heads change over by themselves; `blocks.holiday_crate: PLAYER_HEAD` in config.yml keeps the old head.
 - Holiday Crates sparkle softly when a player is within 24 blocks, so they stand out. `holiday_crate_sparkle: false` in config.yml turns it off.

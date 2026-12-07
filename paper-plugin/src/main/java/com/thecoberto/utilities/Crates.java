@@ -38,8 +38,12 @@ import java.util.concurrent.ThreadLocalRandom;
  * /crates.
  */
 public final class Crates implements TabExecutor, Listener {
-	private record CrateKind(String key, String name, NamedTextColor color, Particle particle, Material material)
-			implements SpecialBlocks.Kind {
+	/**
+	 * model is the server resource pack's look for the crate (custom model data on the block's
+	 * item); sparkle is the particle that floats around it so players notice it.
+	 */
+	private record CrateKind(String key, String name, NamedTextColor color, Particle particle, Material material,
+			int model, Particle sparkle) implements SpecialBlocks.Kind {
 		@Override public String id() { return key; }
 		@Override public String lore() { return "Hide it for players to find. Using it pops out loot."; }
 		@Override public Material defaultMaterial() { return material; }
@@ -48,7 +52,7 @@ public final class Crates implements TabExecutor, Listener {
 
 		@Override
 		public void placed(Player player, Block block) {
-			if (HOLIDAY.equals(key)) instance.dress(block);
+			instance.dress(block, this);
 		}
 
 		@Override
@@ -58,8 +62,6 @@ public final class Crates implements TabExecutor, Listener {
 	}
 
 	private static final String HOLIDAY = "holiday_crate";
-	/** The server resource pack's Holiday Crate model (custom model data on the block's item). */
-	private static final int HOLIDAY_MODEL = 4501;
 
 	/** "Present (red)" from minecraft-heads.com (textures.minecraft.net hash). */
 	private static final String PRESENT_TEXTURE = "https://textures.minecraft.net/texture/bd72759dbfb3ad6cc04e13e3b3905bf4b2589a715c70d84627a716d73beb00f4";
@@ -113,9 +115,11 @@ public final class Crates implements TabExecutor, Listener {
 		this.blocks = blocks;
 		this.skin = new BlockSkin(plugin);
 		for (CrateKind kind : List.of(
-				new CrateKind("crate", "Crate", NamedTextColor.GOLD, Particle.HAPPY_VILLAGER, Material.BARREL),
-				new CrateKind("spooky_crate", "Spooky Crate", NamedTextColor.DARK_PURPLE, Particle.SOUL, Material.CARVED_PUMPKIN),
-				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.RED_CONCRETE))) {
+				new CrateKind("crate", "Crate", NamedTextColor.GOLD, Particle.HAPPY_VILLAGER, Material.BARREL, 4502, Particle.WAX_ON),
+				new CrateKind("spooky_crate", "Spooky Crate", NamedTextColor.DARK_PURPLE, Particle.SOUL, Material.CARVED_PUMPKIN,
+						4503, Particle.SOUL_FIRE_FLAME),
+				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.RED_CONCRETE,
+						4501, Particle.END_ROD))) {
 			kinds.put(kind.key(), kind);
 			blocks.register(kind);
 		}
@@ -138,51 +142,54 @@ public final class Crates implements TabExecutor, Listener {
 		plugin.getCommand("crates").setExecutor(this);
 		plugin.getCommand("crates").setTabCompleter(this);
 		Bukkit.getPluginManager().registerEvents(this, plugin);
-		Bukkit.getScheduler().runTaskTimer(plugin, this::tickHoliday, 40L, 10L);
+		Bukkit.getScheduler().runTaskTimer(plugin, this::tickLooks, 40L, 10L);
 	}
 
-	// ---------- The Holiday Crate's look ----------
+	// ---------- The crates' looks ----------
 
 	/**
-	 * A Holiday Crate that's a full block gets the resource pack's present look (an item display
-	 * over it, see {@link BlockSkin}); as a player head it gets a present skin instead.
+	 * A crate that's a full block gets the resource pack's look (an item display over it, see
+	 * {@link BlockSkin}). A Holiday Crate placed as a player head gets a present skin instead.
 	 */
-	private void dress(Block block) {
+	private void dress(Block block, CrateKind kind) {
 		if (block.getState() instanceof org.bukkit.block.Skull) {
-			presentTexture(block);
+			if (HOLIDAY.equals(kind.key())) presentTexture(block);
 			return;
 		}
 		if (!block.getType().isOccluding() || !block.getChunk().isEntitiesLoaded()) return;
 		ItemStack model = new ItemStack(block.getType());
-		model.editMeta(meta -> meta.setCustomModelData(HOLIDAY_MODEL));
+		model.editMeta(meta -> meta.setCustomModelData(kind.model()));
 		skin.add(block, model);
 	}
 
-	private int holidayTicks;
+	private int lookTicks;
 
 	/**
-	 * Twice a second: a sparkle over each Holiday Crate with a player around, and crates placed as
+	 * Twice a second: a sparkle over each crate with a player around, and Holiday Crates placed as
 	 * player heads (the look before 1.33.0) become the block from config.yml. Every 2 seconds any
 	 * crate that has no skin gets its skin.
 	 */
-	private void tickHoliday() {
-		CrateKind kind = kinds.get(HOLIDAY);
-		Material material = blocks.material(kind);
-		boolean check = holidayTicks++ % 4 == 0;
-		boolean sparkle = plugin.getConfig().getBoolean("holiday_crate_sparkle", true);
+	private void tickLooks() {
+		boolean check = lookTicks++ % 4 == 0;
+		// holiday_crate_sparkle was 1.33.0's name for it, when only Holiday Crates sparkled.
+		boolean sparkle = plugin.getConfig().getBoolean("crate_sparkle", plugin.getConfig().getBoolean("holiday_crate_sparkle", true));
 		ThreadLocalRandom random = ThreadLocalRandom.current();
-		for (String key : blocks.placedOf(kind)) {
-			Block block = SpecialBlocks.block(key);
-			if (block == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
-			// Before kindAt, which forgets a crate whose block isn't the one from config.yml.
-			if (material != Material.PLAYER_HEAD && block.getType() == Material.PLAYER_HEAD) block.setType(material, false);
-			if (blocks.kindAt(block) != kind) continue;
-			if (check && material.isOccluding() && block.getChunk().isEntitiesLoaded() && !skin.has(block)) dress(block);
-			if (!sparkle) continue;
-			Location center = SpecialBlocks.center(block);
-			if (center.getNearbyPlayers(24).isEmpty()) continue;
-			block.getWorld().spawnParticle(Particle.END_ROD, center.add(random.nextDouble(-0.6, 0.6), random.nextDouble(-0.2, 0.9),
-					random.nextDouble(-0.6, 0.6)), 1, 0, 0, 0, 0.005);
+		for (CrateKind kind : kinds.values()) {
+			Material material = blocks.material(kind);
+			boolean wasHead = HOLIDAY.equals(kind.key()) && material != Material.PLAYER_HEAD;
+			for (String key : blocks.placedOf(kind)) {
+				Block block = SpecialBlocks.block(key);
+				if (block == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
+				// Before kindAt, which forgets a crate whose block isn't the one from config.yml.
+				if (wasHead && block.getType() == Material.PLAYER_HEAD) block.setType(material, false);
+				if (blocks.kindAt(block) != kind) continue;
+				if (check && material.isOccluding() && block.getChunk().isEntitiesLoaded() && !skin.has(block)) dress(block, kind);
+				if (!sparkle) continue;
+				Location center = SpecialBlocks.center(block);
+				if (center.getNearbyPlayers(24).isEmpty()) continue;
+				block.getWorld().spawnParticle(kind.sparkle(), center.add(random.nextDouble(-0.6, 0.6), random.nextDouble(-0.2, 0.9),
+						random.nextDouble(-0.6, 0.6)), 1, 0, 0, 0, 0.005);
+			}
 		}
 	}
 
