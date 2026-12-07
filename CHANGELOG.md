@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.33.0
+- **Holiday Crate: a wrapped present.** The Holiday Crate is now a full block (red concrete by default) with the server resource pack's present look over it, the same way the Beverages machines and the Slot Machine get theirs (custom model data 4501; server resource pack 1.4.0, Bedrock pack 1.6.0 with GeyserDisplayEntity). Without the pack it's the plain block. Holiday Crates already placed as present heads change over by themselves; `blocks.holiday_crate: PLAYER_HEAD` in config.yml keeps the old head.
+- Holiday Crates sparkle softly when a player is within 24 blocks, so they stand out. `holiday_crate_sparkle: false` in config.yml turns it off.
+
 ## Paper 1.32.0
 - **Black Market: the Stolen Key.** On some nights (`stolen_key.chance` in black-market.yml, default 40%) Shady Pete's menu has a Stolen Key in its own slot under the goods. It has its own count (`stock`, default 5 a night) and a per-player limit (`per_player`, default 2), never takes the place of a good and is never swapped for dirt. Buying one takes `price` (default $1,500) and runs `command` from the console with `{player}` as the buyer (default: a PhoenixCrates key for the `lockbox` crate). `state.key.out` in the file says whether tonight is a key night, for server scripts that place the lockbox. Staff: `/blackmarket key <on|off>` for tonight; `/blackmarket status` shows it. `stolen_key.enabled: false` turns it off.
 

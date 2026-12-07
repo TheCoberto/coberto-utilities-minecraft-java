@@ -6,10 +6,16 @@
 blocks:
   crate: BARREL
   spooky_crate: CARVED_PUMPKIN
-  holiday_crate: PLAYER_HEAD
+  holiday_crate: RED_CONCRETE
   music_selector: JUKEBOX
   prank_button: CRIMSON_BUTTON
   unbreakable_anvil: ANVIL
+
+# The Holiday Crate: as a full block (like RED_CONCRETE) it looks like a wrapped
+# present to players with the server resource pack and to Bedrock players
+# (custom model data 4501 on that block's item); as PLAYER_HEAD it's a small
+# present head that needs no pack. Sparkles float around it so players notice it.
+holiday_crate_sparkle: true
 
 # Compass Menu: players right-click a compass to get this menu (a form on Bedrock,
 # a chest menu on Java). Each button
