@@ -161,9 +161,9 @@ public final class Crates implements TabExecutor, Listener {
 	private int holidayTicks;
 
 	/**
-	 * Twice a second: a sparkle over each Holiday Crate with a player around. Every 2 seconds it
-	 * also turns crates placed as player heads (the look before 1.33.0) into the block from
-	 * config.yml, and gives any crate that has no skin its skin.
+	 * Twice a second: a sparkle over each Holiday Crate with a player around, and crates placed as
+	 * player heads (the look before 1.33.0) become the block from config.yml. Every 2 seconds any
+	 * crate that has no skin gets its skin.
 	 */
 	private void tickHoliday() {
 		CrateKind kind = kinds.get(HOLIDAY);
@@ -174,7 +174,8 @@ public final class Crates implements TabExecutor, Listener {
 		for (String key : blocks.placedOf(kind)) {
 			Block block = SpecialBlocks.block(key);
 			if (block == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
-			if (check && material != Material.PLAYER_HEAD && block.getType() == Material.PLAYER_HEAD) block.setType(material, false);
+			// Before kindAt, which forgets a crate whose block isn't the one from config.yml.
+			if (material != Material.PLAYER_HEAD && block.getType() == Material.PLAYER_HEAD) block.setType(material, false);
 			if (blocks.kindAt(block) != kind) continue;
 			if (check && material.isOccluding() && block.getChunk().isEntitiesLoaded() && !skin.has(block)) dress(block);
 			if (!sparkle) continue;
