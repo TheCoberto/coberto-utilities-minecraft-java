@@ -615,7 +615,7 @@ public final class MarketBoard implements TabExecutor {
 		String path = "sticky-message-id." + key;
 		String id = data.getString(path, "");
 		Map<String, Object> e = new LinkedHashMap<>();
-		e.put("description", text.replace("\n", "\n"));
+		e.put("description", text.replace("\\n", "\n"));
 		e.put("color", settings.getInt("board-color", 0xF1C40F));
 		e.put("footer", Map.of("text", "Updated"));
 		e.put("timestamp", Instant.now().toString());
