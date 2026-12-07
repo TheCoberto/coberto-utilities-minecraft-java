@@ -16,7 +16,9 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.EntitiesLoadEvent;
@@ -25,10 +27,14 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -143,6 +149,7 @@ public final class Crates implements TabExecutor, Listener {
 		plugin.getCommand("crates").setTabCompleter(this);
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 		Bukkit.getScheduler().runTaskTimer(plugin, this::tickLooks, 40L, 10L);
+		Bukkit.getScheduler().runTaskTimer(plugin, this::tickLabels, 40L, 4L);
 	}
 
 	// ---------- The crates' looks ----------
@@ -191,6 +198,57 @@ public final class Crates implements TabExecutor, Listener {
 						random.nextDouble(-0.6, 0.6)), 1, 0, 0, 0, 0.005);
 			}
 		}
+	}
+
+	// ---------- The name over a crate you look at ----------
+
+	/** Crate (position key) -> its floating name. Only exists while somebody is looking at the crate. */
+	private final Map<String, TextDisplay> labels = new HashMap<>();
+	/** Player -> the crate they're looking at. */
+	private final Map<UUID, String> looking = new HashMap<>();
+
+	/**
+	 * Five times a second: a player looking at a crate from up to 6 blocks sees its name float over
+	 * it, like the names of the Oasis animals. The name is a text display only that player is shown;
+	 * it isn't saved, and it's removed once nobody looks at the crate.
+	 */
+	private void tickLabels() {
+		Set<String> wanted = new HashSet<>();
+		Set<UUID> online = new HashSet<>();
+		for (Player player : Bukkit.getOnlinePlayers()) {
+			UUID id = player.getUniqueId();
+			online.add(id);
+			Block block = player.getTargetBlockExact(6);
+			CrateKind kind = block != null && blocks.kindAt(block) instanceof CrateKind k ? k : null;
+			String key = kind == null ? null : SpecialBlocks.key(block);
+			String old = looking.get(id);
+			if (!Objects.equals(old, key)) {
+				TextDisplay before = old == null ? null : labels.get(old);
+				if (before != null && before.isValid()) player.hideEntity(plugin, before);
+				if (key == null) looking.remove(id);
+				else looking.put(id, key);
+			}
+			if (key == null) continue;
+			wanted.add(key);
+			TextDisplay label = labels.get(key);
+			if (label == null || !label.isValid()) {
+				label = block.getWorld().spawn(block.getLocation().add(0.5, 1.35, 0.5), TextDisplay.class, text -> {
+					text.text(Component.text(kind.name(), kind.color()));
+					text.setBillboard(Display.Billboard.CENTER);
+					text.setShadowed(true);
+					text.setVisibleByDefault(false);
+					text.setPersistent(false);
+				});
+				labels.put(key, label);
+			}
+			if (!player.canSee(label)) player.showEntity(plugin, label);
+		}
+		looking.keySet().retainAll(online);
+		labels.entrySet().removeIf(e -> {
+			if (wanted.contains(e.getKey())) return false;
+			e.getValue().remove();
+			return true;
+		});
 	}
 
 	/** A skin whose crate went away while its entities weren't loaded is removed when they load. */
