@@ -15,7 +15,11 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -33,7 +37,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * breaking it gives nothing. Operators change what each crate drops with
  * /crates.
  */
-public final class Crates implements TabExecutor {
+public final class Crates implements TabExecutor, Listener {
 	private record CrateKind(String key, String name, NamedTextColor color, Particle particle, Material material)
 			implements SpecialBlocks.Kind {
 		@Override public String id() { return key; }
@@ -42,12 +46,20 @@ public final class Crates implements TabExecutor {
 		@Override public boolean dropsItem() { return false; }
 		@Override public void use(Player player, Block block, boolean sneak) { instance.open(block, player, this); }
 
-		/** A Holiday Crate placed as a player head looks like a wrapped present (Bedrock sees it too, via Geyser). */
 		@Override
 		public void placed(Player player, Block block) {
-			if ("holiday_crate".equals(key)) presentTexture(block);
+			if (HOLIDAY.equals(key)) instance.dress(block);
+		}
+
+		@Override
+		public void removed(Block block) {
+			instance.skin.remove(block);
 		}
 	}
+
+	private static final String HOLIDAY = "holiday_crate";
+	/** The server resource pack's Holiday Crate model (custom model data on the block's item). */
+	private static final int HOLIDAY_MODEL = 4501;
 
 	/** "Present (red)" from minecraft-heads.com (textures.minecraft.net hash). */
 	private static final String PRESENT_TEXTURE = "https://textures.minecraft.net/texture/bd72759dbfb3ad6cc04e13e3b3905bf4b2589a715c70d84627a716d73beb00f4";
@@ -88,18 +100,22 @@ public final class Crates implements TabExecutor {
 		List<Entry> loot = new ArrayList<>();
 	}
 
+	private final JavaPlugin plugin;
 	private final SpecialBlocks blocks;
+	private final BlockSkin skin;
 	private final Store store;
 	private final Map<String, CrateKind> kinds = new LinkedHashMap<>();
 	private final Map<String, Crate> crates = new HashMap<>();
 
 	Crates(JavaPlugin plugin, SpecialBlocks blocks) {
 		instance = this;
+		this.plugin = plugin;
 		this.blocks = blocks;
+		this.skin = new BlockSkin(plugin);
 		for (CrateKind kind : List.of(
 				new CrateKind("crate", "Crate", NamedTextColor.GOLD, Particle.HAPPY_VILLAGER, Material.BARREL),
 				new CrateKind("spooky_crate", "Spooky Crate", NamedTextColor.DARK_PURPLE, Particle.SOUL, Material.CARVED_PUMPKIN),
-				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.PLAYER_HEAD))) {
+				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.RED_CONCRETE))) {
 			kinds.put(kind.key(), kind);
 			blocks.register(kind);
 		}
@@ -121,6 +137,61 @@ public final class Crates implements TabExecutor {
 		}
 		plugin.getCommand("crates").setExecutor(this);
 		plugin.getCommand("crates").setTabCompleter(this);
+		Bukkit.getPluginManager().registerEvents(this, plugin);
+		Bukkit.getScheduler().runTaskTimer(plugin, this::tickHoliday, 40L, 10L);
+	}
+
+	// ---------- The Holiday Crate's look ----------
+
+	/**
+	 * A Holiday Crate that's a full block gets the resource pack's present look (an item display
+	 * over it, see {@link BlockSkin}); as a player head it gets a present skin instead.
+	 */
+	private void dress(Block block) {
+		if (block.getState() instanceof org.bukkit.block.Skull) {
+			presentTexture(block);
+			return;
+		}
+		if (!block.getType().isOccluding() || !block.getChunk().isEntitiesLoaded()) return;
+		ItemStack model = new ItemStack(block.getType());
+		model.editMeta(meta -> meta.setCustomModelData(HOLIDAY_MODEL));
+		skin.add(block, model);
+	}
+
+	private int holidayTicks;
+
+	/**
+	 * Twice a second: a sparkle over each Holiday Crate with a player around. Every 2 seconds it
+	 * also turns crates placed as player heads (the look before 1.33.0) into the block from
+	 * config.yml, and gives any crate that has no skin its skin.
+	 */
+	private void tickHoliday() {
+		CrateKind kind = kinds.get(HOLIDAY);
+		Material material = blocks.material(kind);
+		boolean check = holidayTicks++ % 4 == 0;
+		boolean sparkle = plugin.getConfig().getBoolean("holiday_crate_sparkle", true);
+		ThreadLocalRandom random = ThreadLocalRandom.current();
+		for (String key : blocks.placedOf(kind)) {
+			Block block = SpecialBlocks.block(key);
+			if (block == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
+			if (check && material != Material.PLAYER_HEAD && block.getType() == Material.PLAYER_HEAD) block.setType(material, false);
+			if (blocks.kindAt(block) != kind) continue;
+			if (check && material.isOccluding() && block.getChunk().isEntitiesLoaded() && !skin.has(block)) dress(block);
+			if (!sparkle) continue;
+			Location center = SpecialBlocks.center(block);
+			if (center.getNearbyPlayers(24).isEmpty()) continue;
+			block.getWorld().spawnParticle(Particle.END_ROD, center.add(random.nextDouble(-0.6, 0.6), random.nextDouble(-0.2, 0.9),
+					random.nextDouble(-0.6, 0.6)), 1, 0, 0, 0, 0.005);
+		}
+	}
+
+	/** A skin whose crate went away while its entities weren't loaded is removed when they load. */
+	@EventHandler
+	public void onEntitiesLoad(EntitiesLoadEvent event) {
+		for (Entity entity : event.getEntities()) {
+			Block block = skin.blockOf(entity);
+			if (block != null && !(blocks.kindAt(block) instanceof CrateKind)) entity.remove();
+		}
 	}
 
 	private void save() {
