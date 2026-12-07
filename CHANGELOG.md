@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.37.0
+- **Market Board: messages that are posted once and then edited.** New `/market sticky <name> <text>`: the first time it posts a message in the market channel, and every time after that it edits that same message (one per name; a deleted one is posted again). The server's NPC shops use it for their daily stock, which used to be a new post per shop every day.
+
 ## Paper 1.36.0
 - **Crates show their name when you look at them.** Look at a Crate, Spooky Crate or Holiday Crate from up to 6 blocks away and its name floats over it, in the crate's colour, like the names of the Oasis animals. Only the player looking sees it. The name is a text display that isn't saved: it appears when somebody looks and is removed when nobody does.
 
