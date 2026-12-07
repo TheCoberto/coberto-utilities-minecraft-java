@@ -83,7 +83,7 @@ commands:
     permission: cobertoutilities.clanrestore
   market:
     description: The Discord Market Board (shop board, trade feed, shop news)
-    usage: /market [status|refresh|note <text>|announce <text>|repost|reload|webhook <url>]
+    usage: /market [status|refresh|note <text>|announce <text>|sticky <name> <text>|repost|reload|webhook <url>]
     permission: cobertoutilities.admin
   spending:
     description: Money paid for server attractions - totals, top spenders, best sellers, places

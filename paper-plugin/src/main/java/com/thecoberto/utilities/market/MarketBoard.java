@@ -601,6 +601,57 @@ public final class MarketBoard implements TabExecutor {
 		});
 	}
 
+	/**
+	 * A message in the market channel that is posted once and edited from then on (the NPC shops'
+	 * daily stock, so a new post every day doesn't bury the channel). Each key has its own message;
+	 * a deleted one is posted again.
+	 */
+	private void sticky(CommandSender sender, String key, String text) {
+		String webhookUrl = data.getString("webhook-url", "");
+		if (!Webhook.looksValid(webhookUrl)) {
+			Msg.error(sender, "No webhook set. Run /market webhook <url>.");
+			return;
+		}
+		String path = "sticky-message-id." + key;
+		String id = data.getString(path, "");
+		Map<String, Object> e = new LinkedHashMap<>();
+		e.put("description", text.replace("\n", "\n"));
+		e.put("color", settings.getInt("board-color", 0xF1C40F));
+		e.put("footer", Map.of("text", "Updated"));
+		e.put("timestamp", Instant.now().toString());
+		String json = Json.write(message(List.of(e)));
+		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+			try {
+				Webhook webhook = new Webhook(webhookUrl);
+				if (!id.isBlank()) {
+					Webhook.Result edited = webhook.edit(id, json);
+					if (edited.ok()) {
+						report(sender, "Updated the " + key + " message.", false);
+						return;
+					}
+					if (edited.status() != 404) {
+						failed("editing the " + key + " message", edited);
+						report(sender, "The " + key + " message didn't update; see the console.", true);
+						return;
+					}
+				}
+				Webhook.Result posted = webhook.post(json, null);
+				if (!posted.ok() || posted.messageId() == null) {
+					failed("posting the " + key + " message", posted);
+					report(sender, "The " + key + " message didn't post; see the console.", true);
+					return;
+				}
+				Bukkit.getScheduler().runTask(plugin, () -> {
+					data.set(path, posted.messageId());
+					saveData();
+				});
+				report(sender, "Posted the " + key + " message; it will be edited from now on.", false);
+			} catch (Exception ex) {
+				plugin.getLogger().warning("Market Board couldn't reach Discord (" + key + " message): " + ex);
+			}
+		});
+	}
+
 	// ---------------------------------------------------------------- Discord helpers
 
 	private interface Call {
@@ -744,6 +795,15 @@ public final class MarketBoard implements TabExecutor {
 				}
 				announce(sender, text);
 			}
+			case "sticky" -> {
+				String key = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_-]", "") : "";
+				String text = Msg.join(args, 2);
+				if (key.isEmpty() || text.isEmpty()) {
+					Msg.error(sender, "Usage: /market sticky <name> <text> (one message per name, edited in place; \n for a new line).");
+					return true;
+				}
+				sticky(sender, key, text);
+			}
 			case "status" -> {
 				sender.sendMessage(Component.text("Market Board: " + (tasks.isEmpty() ? "off" : "on")
 						+ " · shop: " + (shop == null ? "not found" : shop.name() + ", " + catalog.byKey.size() + " items"), NamedTextColor.GOLD));
@@ -761,7 +821,7 @@ public final class MarketBoard implements TabExecutor {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (args.length == 1) return Msg.matching(List.of("status", "refresh", "note", "announce", "repost", "reload", "webhook"), args[0]);
+		if (args.length == 1) return Msg.matching(List.of("status", "refresh", "note", "announce", "sticky", "repost", "reload", "webhook"), args[0]);
 		if (args.length == 2 && args[0].equalsIgnoreCase("note")) return Msg.matching(List.of("clear"), args[1]);
 		return List.of();
 	}
