@@ -43,7 +43,8 @@ control-point:
 
 # ---------- Crate Drop: fresh crates every week ----------
 # Unopened crates from last week disappear and new ones are hidden around the world (solid ground,
-# never in a claim), in a ring from 150 to radius blocks around the center.
+# never in or within claim-buffer blocks of a claim or WorldGuard region, except allowed-regions),
+# in a ring from 150 to radius blocks around the center.
 # seasonal-crates by month: October Spooky, November half Spooky / half Holiday, December and
 # January Holiday, other months normal crates. Holiday and Spooky Crates count double.
 crate-drop:
@@ -56,6 +57,8 @@ crate-drop:
   radius: 1500
   crates: 6
   seasonal-crates: 6
+  claim-buffer: 20
+  allowed-regions: [spawn, practice_arena, practice_bridge]
 
 # ---------- 1-hour weekly events ----------
 tournament:

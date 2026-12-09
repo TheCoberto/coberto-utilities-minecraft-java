@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.38.0
+- **Crate Drop: crates stay away from bases and protected areas.** Crates are no longer hidden in or within `claim-buffer` blocks (default 20) of a claim, or of a WorldGuard region (faction HQs, the Market, arenas...), so nobody gets crates on their doorstep. Regions in `allowed-regions` (default spawn, practice_arena, practice_bridge) are still fine. Crates now land 150 to 600 blocks from The Oasis on the live server (was 1500).
+
 ## Paper 1.37.1
 - **Fixed: `/market sticky` showed `\n` as text.** Line breaks written as `\n` are now real line breaks, as in `/market announce`.
 
