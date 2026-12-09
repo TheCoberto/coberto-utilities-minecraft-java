@@ -23,7 +23,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The weekly Crate Drop: once a week, last week's unopened crates are taken away and a fresh set is
- * hidden around the world (on solid ground, never in a claim, water or a protected area). Posted
+ * hidden around the world (on solid ground, never in water or in or near a claim or WorldGuard
+ * region, except the allowed regions). Posted
  * on Discord with who found the most last week. Main thread only.
  */
 final class CrateDrop {
@@ -126,9 +127,14 @@ final class CrateDrop {
 			kinds.add(k == null ? normal : k);
 		}
 		for (int i = 0; i < base; i++) kinds.add(normal);
+		// Not in or near a claim or a WorldGuard region (faction HQs, the Market...), except allowed ones.
+		int buffer = Math.max(0, s.getInt("claim-buffer", 20));
+		boolean worldGuard = Bukkit.getPluginManager().isPluginEnabled("WorldGuard");
+		Set<String> allowed = new HashSet<>();
+		for (String r : s.getStringList("allowed-regions")) allowed.add(r.toLowerCase(java.util.Locale.ROOT));
 		int done = 0;
 		ThreadLocalRandom random = ThreadLocalRandom.current();
-		for (int tries = 0; tries < 400 && done < kinds.size(); tries++) {
+		for (int tries = 0; tries < 800 && done < kinds.size(); tries++) {
 			// Spread out: a random spot in a ring at least 150 blocks from The Oasis.
 			double angle = random.nextDouble() * Math.PI * 2, dist = 150 + random.nextDouble() * (radius - 150);
 			int x = cx + (int) (Math.cos(angle) * dist), z = cz + (int) (Math.sin(angle) * dist);
@@ -141,7 +147,8 @@ final class CrateDrop {
 			if (!m.isSolid() || Tag.LEAVES.isTagged(m) || Tag.ICE.isTagged(m) || m.name().contains("GLASS")) continue;
 			if (top.getY() < 55 || top.getY() > 160) continue;
 			Block spot = top.getRelative(0, 1, 0);
-			if (!spot.getType().isAir() || ClaimPlaceGuard.claimed(spot.getLocation())) continue;
+			if (!spot.getType().isAir() || ClaimPlaceGuard.claimedNear(spot.getLocation(), buffer)) continue;
+			if (worldGuard && CrateRegions.blocked(spot, buffer, allowed)) continue;
 			SpecialBlocks.Kind kind = kinds.get(done);
 			if (kind == null) continue;
 			blocks.placeAt(kind, spot);
