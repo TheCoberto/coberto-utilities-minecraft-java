@@ -259,21 +259,35 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		String url = data.getString("webhook-url", "");
 		if (!Webhook.looksValid(url)) return;
 		List<String> history = data.getStringList("history");
-		StringBuilder upcoming = new StringBuilder();
-		for (String line : allStatus(false)) upcoming.append(line.replace("   ", "")).append('\n');
-		Map<String, Object> embed = new LinkedHashMap<>();
-		embed.put("title", "🏆 Event History");
-		embed.put("description", (history.isEmpty() ? "*No events yet.*" : String.join("\n", history)) + "\n\n**Coming up**\n" + upcoming);
-		embed.put("color", 0xF1C40F);
+		// One message, several embeds: the history, the war records, then one per upcoming event.
+		List<Map<String, Object>> embeds = new ArrayList<>();
+		embeds.add(boardEmbed("🏆 Event History", history.isEmpty() ? "*No events yet.*" : String.join("\n", history), 0xF1C40F));
 		if (records.wars() > 0) {
-			Map<String, Object> field = new LinkedHashMap<>();
-			field.put("name", "⚔️ Faction War records (" + records.wars() + (records.wars() == 1 ? " war)" : " wars)"));
-			field.put("value", records.discord(WeeklyEvent::factionName, 5));
-			embed.put("fields", List.of(field));
+			embeds.add(boardEmbed("⚔️ Faction War records (" + records.wars() + (records.wars() == 1 ? " war)" : " wars)"),
+					records.discord(WeeklyEvent::factionName, 5), 0xC0392B));
+		}
+		// Each event's status starts with an unindented line; indented lines after it belong to it.
+		String title = null;
+		StringBuilder detail = new StringBuilder();
+		List<String[]> upcoming = new ArrayList<>();
+		for (String line : allStatus(false)) {
+			if (!line.startsWith(" ") || title == null) {
+				if (title != null) upcoming.add(new String[] {title, detail.toString().trim()});
+				title = line.trim();
+				detail.setLength(0);
+			} else {
+				detail.append(line.trim()).append('\n');
+			}
+		}
+		if (title != null) upcoming.add(new String[] {title, detail.toString().trim()});
+		for (String[] event : upcoming) {
+			if (embeds.size() >= 10) break;   // Discord's limit per message
+			String t = event[0].length() > 256 ? event[0].substring(0, 253) + "..." : event[0];
+			embeds.add(boardEmbed("📅 " + t, event[1], 0x3498DB));
 		}
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("username", settings.getString("webhook-name", "Kingdom Events"));
-		body.put("embeds", List.of(embed));
+		body.put("embeds", embeds);
 		body.put("allowed_mentions", Map.of("parse", List.of()));
 		String json = Json.write(body);
 		if (json.equals(lastBoardJson)) return;
@@ -294,6 +308,14 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				plugin.getLogger().warning("Weekly Event: couldn't update the Event History board: " + e);
 			}
 		});
+	}
+
+	private static Map<String, Object> boardEmbed(String title, String description, int color) {
+		Map<String, Object> embed = new LinkedHashMap<>();
+		embed.put("title", title);
+		if (description != null && !description.isBlank()) embed.put("description", description);
+		embed.put("color", color);
+		return embed;
 	}
 
 	// ---------------------------------------------------------------- Control Points
