@@ -2,6 +2,12 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.38.2
+- Event History board: the Coming Up embeds no longer put a 📅 in front of each event's own icon.
+
+## Paper 1.38.1
+- **Event History board: one embed per section.** The board in #events is still one message (edited in place), but the Event History, the Faction War records and each Coming Up event now get their own embed, so they are easier to read.
+
 ## Paper 1.38.0
 - **Crate Drop: crates stay away from bases and protected areas.** Crates are no longer hidden in or within `claim-buffer` blocks (default 20) of a claim, or of a WorldGuard region (faction HQs, the Market, arenas...), so nobody gets crates on their doorstep. Regions in `allowed-regions` (default spawn, practice_arena, practice_bridge) are still fine. Crates now land 150 to 600 blocks from The Oasis on the live server (was 1500).
 

@@ -283,7 +283,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		for (String[] event : upcoming) {
 			if (embeds.size() >= 10) break;   // Discord's limit per message
 			String t = event[0].length() > 256 ? event[0].substring(0, 253) + "..." : event[0];
-			embeds.add(boardEmbed("📅 " + t, event[1], 0x3498DB));
+			embeds.add(boardEmbed(t, event[1], 0x3498DB));
 		}
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("username", settings.getString("webhook-name", "Kingdom Events"));
