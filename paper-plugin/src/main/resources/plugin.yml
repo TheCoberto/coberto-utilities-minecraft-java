@@ -100,6 +100,10 @@ commands:
   namehome:
     description: Save a home where you stand, under a name you type (a form on Bedrock, chat on Java)
     usage: /namehome [name]
+  snowfall:
+    description: Snowfall - snow in the temperate biomes of the main world (needs a restart), no ice; off starts the Thaw
+    usage: /snowfall [status|on|off|thaw [on|off]]
+    permission: cobertoutilities.snowfall
   chattoggle:
     description: Turn other players' chat off or on for yourself (private messages and announcements still show)
     usage: /chattoggle [on|off]
@@ -122,6 +126,9 @@ commands:
     usage: /facemoon [status|on|off|now|stop|tonight|skip|mode|chance|gap|every|phases|announce|pack|reload]
     permission: cobertoutilities.admin
 permissions:
+  cobertoutilities.snowfall:
+    description: Turn Snowfall on or off with /snowfall
+    default: op
   cobertoutilities.chattoggle:
     description: Turn other players' chat off for yourself with /chattoggle (/deafen)
     default: true
