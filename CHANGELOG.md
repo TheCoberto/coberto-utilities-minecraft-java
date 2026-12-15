@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.38.3
+- Prank button "Lightning strike" no longer strikes lightning: it plays thunder and a burst of sparks at the player instead, so it does no damage, starts no fire and can't give the lightning advancement.
+
 ## Paper 1.38.2
 - Event History board: the Coming Up embeds no longer put a 📅 in front of each event's own icon.
 

@@ -77,7 +77,13 @@ final class Pranks implements Listener {
 		add("launch", "Launch into the sky (slow fall)", (p, b) -> launch(p, b, () ->
 				p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, b.slowFallSeconds * 20, 0, false, false, true))));
 		add("launch_fall", "Launch into the sky (no slow fall)", (p, b) -> launch(p, b, null));
-		add("lightning", "Lightning strike", (p, b) -> p.getWorld().strikeLightning(p.getLocation()));
+		// No real (or effect) lightning: a strike can give the "struck by lightning" advancement. Thunder and sparks only.
+		add("lightning", "Lightning strike (thunder only)", (p, b) -> {
+			Location at = p.getLocation();
+			p.getWorld().playSound(at, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.WEATHER, 4f, 1f);
+			p.getWorld().playSound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, SoundCategory.WEATHER, 1.5f, 1f);
+			p.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, at.clone().add(0, 1, 0), 60, 0.4, 1.0, 0.4, 0.2);
+		});
 		add("cobweb", "Cobweb trap", (p, b) -> {
 			Block feet = p.getLocation().getBlock();
 			for (Block block : List.of(feet, feet.getRelative(0, 1, 0))) {
