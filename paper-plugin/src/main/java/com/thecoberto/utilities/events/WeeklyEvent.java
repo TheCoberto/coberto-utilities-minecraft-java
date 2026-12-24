@@ -501,6 +501,15 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				// From Skript (console): a minigame win.
 				if (admin && args.length >= 3) tournament.win(args[1], String.join(" ", List.of(args).subList(2, args.length)));
 			}
+			case "score" -> {
+				// From Skript (console): a finished round, /weeklyevent score <player> <score> <game>.
+				if (!admin || args.length < 4) return true;
+				try {
+					double points = Double.parseDouble(args[2]);
+					if (Double.isFinite(points)) tournament.score(args[1], points, String.join(" ", List.of(args).subList(3, args.length)));
+				} catch (NumberFormatException ignored) {
+				}
+			}
 			case "service" -> {
 				// From Skript (console): /weeklyevent service <player> <points> <why...> (a Daily Bounty done: 10).
 				if (!admin || args.length < 3) return true;

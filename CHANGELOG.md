@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.40.0
+- **Minigame Tournament: playing alone counts.** Thimble, Archery, Snake, Block Party, TNT Run and Mob Arena are now ranked by the best score in the hour (reported by Skript with `/weeklyevent score <player> <score> <game>`), so a solo round can win. Each has a minimum score (`tournament.min-scores`). Before, only wins against other players counted, and quiet weeks ended with "nobody scored".
+- Games that need opponents still go by wins, but are only picked when at least `versus-min-online` players (default 4) were online at once during the last tournament. The announcement says when a game needs an opponent.
+
 ## Paper 1.39.1
 - **Faction War: gambling and Parkour prizes no longer count as money earned.** Slots and Blackjack payouts (returned bets too) and Parkour prizes are left out of the war score and the all-time records. Before, a $15,000 Blackjack bet that hit a natural counted as $37,500 earned. Money from jobs and sales in the same moment still counts.
 
