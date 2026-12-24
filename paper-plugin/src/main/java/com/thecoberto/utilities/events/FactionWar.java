@@ -26,7 +26,7 @@ import java.util.function.Function;
  *       factions.</li>
  *   <li><b>Battle</b> (the other 5 days): faction switching is locked, the three Control Points are
  *       live the whole time, and three things count for each faction: <b>kills</b> of players from
- *       other factions, <b>money earned</b> (balance going up while online), and <b>Control Point
+ *       other factions, <b>money earned</b> (balance going up while online, except gambling and prizes), and <b>Control Point
  *       time</b> (every second a faction holds a point, Fighters only to capture).</li>
  *   <li><b>Results</b>: each category ranks the factions (3/2/1 points); the most points wins.
  *       Every member who helped is paid by their faction's place, the top player in each
@@ -576,14 +576,16 @@ final class FactionWar {
 		resync(p);
 	}
 
-	/** A tagged Parkour prize is earned; other balance changes remain sampled as usual. */
-	void parkourPayout(Player p, double amount) {
-		resync(p);
-		if (phase != Phase.BATTLE || amount <= 0.005) return;
-		String f = factionOf.apply(p);
-		if (f.isEmpty()) return;
-		row(p.getName(), f)[1] += amount;
-		host.save();
+	/**
+	 * A casino payout (slots, Blackjack) isn't earned: raise the baseline by it, so the next sample
+	 * still counts anything else earned since the last one.
+	 */
+	void gamblingPayout(Player p, double paid) {
+		if (paid > 0) lastBalance.computeIfPresent(p.getUniqueId(), (id, before) -> baselineAfterPayout(before, paid));
+	}
+
+	static double baselineAfterPayout(double before, double paid) {
+		return before + paid;
 	}
 
 	/** Ignore the next sampled increase caused by an unearned balance change. */
@@ -630,7 +632,7 @@ final class FactionWar {
 		for (ControlPoint cp : points) pts.append(pts.isEmpty() ? "" : ", ").append(cp.label());
 		return "Four things count for your faction:\n"
 				+ "⚔️ **Kills** of players from other factions\n"
-				+ "💰 **Money earned** (jobs, selling, shops)\n"
+				+ "💰 **Money earned** (jobs, selling, shops; not gambling or Parkour prizes)\n"
 				+ "🚩 **Control Point time**: every second your faction holds a point (" + pts + "). Fighters capture a point by outnumbering the others in its ring, and whoever captures it earns its time for as long as it's held.\n"
 				+ "🛠️ **Service**: 10 per Daily Bounty done at The Oasis, 1 per hostile mob killed (up to 100 a day; not from spawners). Peaceful players can help here too!\n"
 				+ "Each one ranks the factions (3, 2, 1 points). Most points wins.";
