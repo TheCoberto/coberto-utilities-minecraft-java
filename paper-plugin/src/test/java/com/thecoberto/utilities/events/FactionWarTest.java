@@ -27,4 +27,26 @@ final class FactionWarTest {
 	void countsLaterIncomeFromTheResyncedBalance() {
 		assertEquals(25, FactionWar.countableBalanceIncrease(1500.00, 1525.00, false), 0.005);
 	}
+
+	@Test
+	void doesNotCountBlackjackPayoutWhenTheBetWasSampledFirst() {
+		// $20,000, bets $15,000 (sampled: $5,000), then a natural pays $37,500.
+		double baseline = FactionWar.baselineAfterPayout(5000, 37500);
+
+		assertEquals(0, FactionWar.countableBalanceIncrease(baseline, 42500, false), 0.005);
+	}
+
+	@Test
+	void countsASaleInTheSameSampleAsAPayout() {
+		double baseline = FactionWar.baselineAfterPayout(5000, 37500);
+
+		assertEquals(80, FactionWar.countableBalanceIncrease(baseline, 42580, false), 0.005);
+	}
+
+	@Test
+	void doesNotCountAWinWhenBetAndPayoutShareASample() {
+		double baseline = FactionWar.baselineAfterPayout(1000, 300);
+
+		assertEquals(0, FactionWar.countableBalanceIncrease(baseline, 1150, false), 0.005);
+	}
 }

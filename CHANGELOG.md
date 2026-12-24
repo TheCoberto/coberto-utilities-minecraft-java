@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.39.1
+- **Faction War: gambling and Parkour prizes no longer count as money earned.** Slots and Blackjack payouts (returned bets too) and Parkour prizes are left out of the war score and the all-time records. Before, a $15,000 Blackjack bet that hit a natural counted as $37,500 earned. Money from jobs and sales in the same moment still counts.
+
 ## Paper 1.39.0
 - **Snowfall (new).** `/snowfall on` brings winter to the temperate biomes of the main world (plains, forests, taigas, windswept hills, swamps, rivers, beaches...; the list is in snowfall.yml), like the Bedrock add-on. It writes a small datapack, built from the server's own vanilla biome files, that makes those biomes cold: after a restart, snow really falls there and piles up (`accumulation-height`, default 3 layers). Ice never forms in those biomes while it's on, so rivers and ponds stay open. `/snowfall off` removes the datapack (restart again) and starts the Thaw: for `thaw-days` (default 7), snow layers open to the sky in those biomes melt bit by bit near players. Full snow blocks, ice you placed, and anything under a roof are left alone. Java players see the snow falling; Bedrock players (Geyser) may still see rain, but the snow piles up for them too. Staff: `/snowfall [status|on|off|thaw [on|off]]` (`cobertoutilities.snowfall`, op).
 

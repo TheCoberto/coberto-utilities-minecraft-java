@@ -2,6 +2,7 @@ package com.thecoberto.utilities.events;
 
 import com.thecoberto.utilities.Crates;
 import com.thecoberto.utilities.Msg;
+import com.thecoberto.utilities.market.Spending;
 import com.thecoberto.utilities.Money;
 import com.thecoberto.utilities.SpecialBlocks;
 import com.thecoberto.utilities.discord.Json;
@@ -95,6 +96,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		boolean repairedRace = race.repairLegacySchedule(data.getConfigurationSection("race"), data.getStringList("history"), now);
 		if (repairedTournament || repairedRace) save();
 
+		if (Spending.get() != null) Spending.get().onPurchase(this::onBet);
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 		plugin.getCommand("weeklyevent").setExecutor(this);
 		plugin.getCommand("weeklyevent").setTabCompleter(this);
@@ -468,6 +470,13 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		});
 	}
 
+	/** Casino winnings (and returned bets) aren't money earned for the Faction War. */
+	private void onBet(Spending.Purchase bet) {
+		if (!Spending.SLOTS.equals(bet.kind()) && !Spending.BLACKJACK.equals(bet.kind())) return;
+		Player player = Bukkit.getPlayerExact(bet.player());
+		if (player != null) war.gamblingPayout(player, bet.won());
+	}
+
 	private static Component prefix() {
 		return Component.text("[Weekly Event] ", NamedTextColor.GOLD);
 	}
@@ -688,8 +697,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			plugin.getLogger().warning("Weekly Event: Economy did not deposit the " + Money.format(amount) + " payout for " + args[2] + ".");
 			return;
 		}
-		if (args[1].equalsIgnoreCase("parkour")) war.parkourPayout(player, paid);
-		else war.resync(player);
+		war.resync(player); // neither kind counts as earned for the Faction War
 	}
 
 	/** /weeklyevent <war|crates|tournament|race> <on|off|start|stop|drop>. */
