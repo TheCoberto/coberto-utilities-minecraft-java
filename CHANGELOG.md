@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.40.1
+- **Snowfall: animals can't jump fences any more.** Snow now piles up to 2 layers instead of 3 (`max-layers` in snowfall.yml, replaces `accumulation-height`). Three layers raise the ground by 0.25 blocks, just enough for a jumping animal to clear a fence. Snow already 3 layers deep is lowered to 2 once per chunk, as chunks load.
+- **Snowfall: no snow on parkour courses.** Snow never settles on built blocks inside the `snow-free` boxes in snowfall.yml (default: Puddle, Deep End and Fred), and snow already there is cleared. Ground and leaves inside the boxes still get snow.
+
 ## Paper 1.40.0
 - **Minigame Tournament: playing alone counts.** Thimble, Archery, Snake, Block Party, TNT Run and Mob Arena are now ranked by the best score in the hour (reported by Skript with `/weeklyevent score <player> <score> <game>`), so a solo round can win. Each has a minimum score (`tournament.min-scores`). Before, only wins against other players counted, and quiet weeks ended with "nobody scored".
 - Games that need opponents still go by wins, but are only picked when at least `versus-min-online` players (default 4) were online at once during the last tournament. The announcement says when a game needs an opponent.
