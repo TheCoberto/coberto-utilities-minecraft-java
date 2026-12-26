@@ -11,9 +11,9 @@ Players have no mods, so the Fabric mod's new blocks are vanilla blocks placed f
 
 | Block | Looks like |
 | --- | --- |
-| `crate` | Barrel |
-| `spooky_crate` | Carved pumpkin |
-| `holiday_crate` | Snow block |
+| `crate` | Barrel, as a wooden loot crate with the server resource pack |
+| `spooky_crate` | Carved pumpkin, as a haunted crate with the server resource pack |
+| `holiday_crate` | Red concrete, as a wrapped present with the server resource pack |
 | `music_selector` | Jukebox |
 | `prank_button` | Crimson button |
 
@@ -36,6 +36,8 @@ Players earn Money for every so many minutes they're active. Off by default. The
 ## Loot Crates
 Hide crates around the map for events. Using one pops out random loot and the crate disappears. Finding an Elytra or Heavy Core is announced to everyone. `/crates` lists them in chat; click one to see its loot with each item's chance, then click to change or remove items. Or type:
 - `/crates <crate> add <item> <weight> [min] [max]`, `/crates <crate> remove <item>`, `/crates <crate> items <least> <most>`, `/crates <crate> reset`.
+
+Each crate gets its own look with [Coberto's Server Resource Pack](https://github.com/TheCoberto/server-resource-pack): an item display over the block, with custom model data 4501 (Holiday Crate, a wrapped present), 4502 (Crate) or 4503 (Spooky Crate). Bedrock players see it through the GeyserDisplayEntity extension. Crates sparkle when a player is near (`crate_sparkle` in `config.yml`). Set `blocks.holiday_crate: PLAYER_HEAD` for a small present head that needs no pack.
 
 ## Music Selector
 Players use it to pay and queue a song. It plays like a jukebox, heard only nearby, with a floating "Now Playing" label. Each selector has its own queue; each player waits 2:30 between songs. Operators get Settings, Skip and Stop in the menu, or use `/music` (price, per-song prices, cooldown, queue size, which songs can be queued, and an autoplay loop) and `/musicskip`. The songs are the vanilla music discs.
@@ -72,9 +74,9 @@ Setup: make a webhook for the channel, run `/market webhook <url>` in the consol
 
 The Spending today section always shows Blackjack, including zero hands after midnight. Completed or forfeited hands update the hand count, wagers and payouts on the next board refresh.
 
-## Permanent VIP automation (1.27.0; owner deployment required)
+## Permanent VIP automation
 
-**Draft, not deployed:** local regression tests pass, but live Discord role permissions, account-link behavior and owner rollout checks below have not been verified.
+**History:** ran live in 1.27.0 and 1.27.1 (2026-12-03), but was not merged, so releases from 1.28.0 to 1.40.1 left it out. Back since 1.41.0.
 
 Uses **DiscordSRV 1.30.5** and **LuckPerms 5.4** already on the server. No new bot, token or webhook. `vip-sync.yml` defaults to **audit**, with Crobus's guild, VIP, Server Booster and Twitch Subscriber role IDs. In live mode, qualifying once records a permanent entitlement, adds Discord VIP, and adds a permanent, global `vip` parent to the linked Minecraft UUID (Java or Bedrock, including offline players). It never replaces parents or sets a primary group.
 
@@ -86,8 +88,10 @@ Uses **DiscordSRV 1.30.5** and **LuckPerms 5.4** already on the server. No new b
 
 ### Owner rollout
 
+**Reinstalling after 1.27.0:** the server's `vip-sync.yml` still says `mode: live`, so the plugin would start granting within seconds of startup. Set it to `mode: audit` **before** the restart to preview first. Keep the existing `vip-entitlements.properties`. Roles that were gained and lost while the automation was missing can't be detected, so check those supporters by hand.
+
 1. Back up LuckPerms, DiscordSRV links/config and any existing VIP ledger. Audit current VIPs and historical supporters whose qualifying Discord roles have expired.
-2. Review the draft VIP changes before deployment; this jar also preserves the merged Black Market, Jobs leaderboard and Blackjack reporting changes. Upload the reviewed `build/libs/CobertoUtilities-1.27.0.jar` in place of the old CobertoUtilities jar and perform a **normal server restart**, not PlugMan or Bukkit `/reload`. No live server files are changed by the build.
+2. Upload the reviewed `build/libs/CobertoUtilities-1.41.0.jar` in place of the old CobertoUtilities jar and perform a **normal server restart**, not PlugMan or Bukkit `/reload`. No live server files are changed by the build.
 3. Keep `plugins/CobertoUtilities/vip-sync.yml` in `mode: audit`. The existing bot needs **Server Members Intent**, **Manage Roles**, and its top role above the unmanaged VIP role. Twitch manages its own Subscriber role. Check `/vipsync status`, then `/vipsync audit`; per-account proposals/conflicts appear in the console, with no role, rank or entitlement writes.
 4. Correct any eligibility/link problems. Verify a Java and a Bedrock link (including offline delivery), an unlinked supporter, existing VIPs and ordinary non-supporters. Keep the existing $1,000 linking reward unchanged.
 5. Change only `mode: live`, run `/vipsync reload`, then `/vipsync scan`. Check `/vipsync inspect <discord-id>`, Discord VIP and `lp user <minecraft-uuid> parent info`. Check expiry/unlink does not revoke VIP and a different linked UUID is refused. No second restart is required for mode/config changes.
@@ -102,8 +106,11 @@ Staff (`cobertoutilities.admin`):
 Local regression tests (no Discord credentials, live role changes or server launch):
 `.\gradlew.bat test --tests "com.thecoberto.utilities.vip.*" jar --console=plain`
 
+## Chat Toggle
+`/chattoggle` (aliases `/deafen`, `/togglechat`; `on`/`off` to set it) hides other players' chat messages from you. It takes you out of the chat event's viewers at HIGHEST priority, so only player chat is hidden: your own messages, `/msg`, broadcasts, staff and event messages aren't chat events and still show. Saved on the player (PersistentDataContainer, `cobertoutilities:chat_hidden`), so it lasts across logins, with a reminder on join.
+
 ## Permissions
-`cobertoutilities.admin` (op by default) for `/utilitiesgive`, `/activity*`, `/crates`, `/music`, `/musicskip`, `/cleanup`, `/kingdomboard`, `/market` and changing any Prank Button. `cobertoutilities.classes.admin` (op by default) for `/class` and `/setclass`. `cobertoutilities.clanrestore` (everyone by default) for `/clanrestore`.
+`cobertoutilities.admin` (op by default) for `/utilitiesgive`, `/activity*`, `/crates`, `/music`, `/musicskip`, `/cleanup`, `/kingdomboard`, `/market` and changing any Prank Button. `cobertoutilities.classes.admin` (op by default) for `/class` and `/setclass`. `cobertoutilities.clanrestore` (everyone by default) for `/clanrestore`. `cobertoutilities.chattoggle` (everyone by default) for `/chattoggle`.
 
 If another plugin uses the same command name, use the `cobertoutilities:` prefix, like `/cobertoutilities:crates`.
 

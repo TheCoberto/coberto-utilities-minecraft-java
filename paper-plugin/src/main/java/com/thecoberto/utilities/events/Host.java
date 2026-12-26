@@ -2,6 +2,7 @@ package com.thecoberto.utilities.events;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.time.ZoneId;
@@ -14,6 +15,8 @@ interface Host {
 	ConfigurationSection settings(String path);
 
 	ZoneId zone();
+
+	Player onlinePlayer(String name);
 
 	/** Posts to the #events webhook (off the main thread). ping: mention the @Events role. */
 	void discord(String title, String text, int color, boolean ping);
@@ -36,6 +39,12 @@ interface Host {
 
 	/** An event winner joins the Winner's Club and the Hall of Fame: runs hall-of-fame.command from the console. */
 	void champion(String player, String event);
+
+	/** The all-time Faction War records (faction-war-stats.yml). */
+	WarStats records();
+
+	/** Saves faction-war-stats.yml. */
+	void saveRecords();
 
 	/** Saves weekly-event-data.yml. */
 	void save();

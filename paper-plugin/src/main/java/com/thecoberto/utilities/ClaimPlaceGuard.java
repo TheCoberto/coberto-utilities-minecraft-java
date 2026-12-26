@@ -52,6 +52,24 @@ public final class ClaimPlaceGuard implements Listener {
 		}
 	}
 
+	/**
+	 * Whether any claim comes within {@code buffer} blocks of the spot (sideways, any height). Checks
+	 * a grid every 4 blocks, finer than the smallest claim GriefPrevention allows (5 wide).
+	 */
+	public static boolean claimedNear(Location at, int buffer) {
+		if (instance == null) return false;
+		for (int dx = -buffer; dx <= buffer; dx += 4) {
+			for (int dz = -buffer; dz <= buffer; dz += 4) {
+				try {
+					if (instance.getClaimAt.invoke(instance.dataStore, at.clone().add(dx, 0, dz), true, null) != null) return true;
+				} catch (ReflectiveOperationException | RuntimeException e) {
+					return true; // unsure: treat it as claimed
+				}
+			}
+		}
+		return false;
+	}
+
 	private ClaimPlaceGuard(Plugin plugin, Object dataStore, Method getClaimAt, Method allowBuild,
 			Method getOwnerName, Method isAdminClaim) {
 		this.plugin = plugin;

@@ -87,7 +87,7 @@ commands:
     permission: cobertoutilities.clanrestore
   market:
     description: The Discord Market Board (shop board, trade feed, shop news)
-    usage: /market [status|refresh|note <text>|announce <text>|repost|reload|webhook <url>]
+    usage: /market [status|refresh|note <text>|announce <text>|sticky <name> <text>|repost|reload|webhook <url>]
     permission: cobertoutilities.admin
   spending:
     description: Money paid for server attractions - totals, top spenders, best sellers, places
@@ -104,9 +104,18 @@ commands:
   namehome:
     description: Save a home where you stand, under a name you type (a form on Bedrock, chat on Java)
     usage: /namehome [name]
+  snowfall:
+    description: Snowfall - snow in the temperate biomes of the main world (needs a restart), no ice; off starts the Thaw
+    usage: /snowfall [status|on|off|thaw [on|off]]
+    permission: cobertoutilities.snowfall
+  chattoggle:
+    description: Turn other players' chat off or on for yourself (private messages and announcements still show)
+    usage: /chattoggle [on|off]
+    aliases: [deafen, togglechat]
+    permission: cobertoutilities.chattoggle
   weeklyevent:
     description: Weekly events - Faction War, Crate Drop, Minigame Tournament, Race Night
-    usage: /weeklyevent [war|crates|tournament|race <on|off|start|stop>|points|rebuildpoint <name>|board|webhook <url>|reload]
+    usage: /weeklyevent [me|top|results|records|war|crates|tournament|race <on|off|start|stop>|points|rebuildpoint <name>|board|webhook <url>|reload]
     aliases: [event, events]
   servermenu:
     description: Open the Compass Menu without a compass
@@ -114,13 +123,19 @@ commands:
     aliases: [smenu]
   blackmarket:
     description: 'Where the Black Market dealer was last seen (admins: set his spots, prices and stock)'
-    usage: /blackmarket [addspot|sethint|removespot|spots|open|close|status|price]
+    usage: /blackmarket [addspot|sethint|removespot|spots|open|close|status|price|announce|key]
     aliases: [bm]
   facemoon:
     description: Face Moon settings (some nights the moon is TheCoberto's face)
     usage: /facemoon [status|on|off|now|stop|tonight|skip|mode|chance|gap|every|phases|announce|pack|reload]
     permission: cobertoutilities.admin
 permissions:
+  cobertoutilities.snowfall:
+    description: Turn Snowfall on or off with /snowfall
+    default: op
+  cobertoutilities.chattoggle:
+    description: Turn other players' chat off for yourself with /chattoggle (/deafen)
+    default: true
   cobertoutilities.lumberjack:
     description: Fell whole trees with Lumberjack (the Woodcutter job grants it at level 20)
     default: op

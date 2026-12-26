@@ -43,7 +43,8 @@ control-point:
 
 # ---------- Crate Drop: fresh crates every week ----------
 # Unopened crates from last week disappear and new ones are hidden around the world (solid ground,
-# never in a claim), in a ring from 150 to radius blocks around the center.
+# never in or within claim-buffer blocks of a claim or WorldGuard region, except allowed-regions),
+# in a ring from 150 to radius blocks around the center.
 # seasonal-crates by month: October Spooky, November half Spooky / half Holiday, December and
 # January Holiday, other months normal crates. Holiday and Spooky Crates count double.
 crate-drop:
@@ -56,6 +57,8 @@ crate-drop:
   radius: 1500
   crates: 6
   seasonal-crates: 6
+  claim-buffer: 20
+  allowed-regions: [spawn, practice_arena, practice_bridge]
 
 # ---------- 1-hour weekly events ----------
 tournament:
@@ -66,8 +69,21 @@ tournament:
   announce-hours-before: 24
   reminder-minutes-before: 15
   prizes: [3000, 1500, 750]
-  # One picked each week (names as the minigames report wins).
-  games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena]
+  # One picked each week from these games AND race-night.games; names must match the reported scores.
+  # Each pool must offer a different game from the previous selection.
+  # Thimble, Archery, Snake, Block Party, TNT Run and Mob Arena go by best score, so playing alone
+  # counts; races by best time; the rest by wins against opponents. Those are only picked if at least
+  # versus-min-online players were online at once during the last tournament.
+  versus-min-online: 4
+  # The least that counts, so one lucky jump doesn't take the prize.
+  min-scores:
+    Thimble: 5
+    Archery: 50
+    Snake: 5
+    Block Party: 3
+    TNT Run: 20
+    Mob Arena: 3
+  games: [Spleef, TNT Run, Sumo, Boxing, Block Party, King of the Hill, Thimble, Snake, Archery, PvP Arena, Mob Arena, Prop Hunt, Death Tag, Turf Wars]
 
 race-night:
   enabled: true
@@ -86,3 +102,13 @@ race-night:
 # {player} and {event} are filled in. Empty turns it off.
 hall-of-fame:
   command: 'winnersclub add {player} {event}'
+
+# ---------- Other events: run elsewhere, listed on the board and in /event ----------
+# Each repeats every every-days from first (local time, timezone above) and shows as ON NOW for
+# length-days. Nothing runs here; it's only listed, so everything is in one place.
+other-events:
+  - title: "🗳️ Legacy Worlds Vote"
+    first: "2026-12-13 20:00"
+    every-days: 14
+    length-days: 7
+    note: "Pick the next Legacy World: join the Legacy Worlds (Bedrock, /legacy) and type /vote."

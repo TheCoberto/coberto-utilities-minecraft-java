@@ -2,9 +2,80 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
-## Paper 1.27.0 (draft; not deployed)
-- Permanent VIP delivery through the existing DiscordSRV bot: Booster, Twitch Subscriber or staff-approved Discord VIP eligibility is retained before linking, then delivered once to one linked Minecraft account. Ending support or unlinking never removes VIP. Existing direct permanent Minecraft VIP memberships can backfill Discord VIP without changing other ranks or primary groups.
-- Starts in audit-only mode. Owner review and live Discord/LuckPerms rollout checks are still required before release.
+## Paper 1.41.0
+- **Permanent VIP automation is back.** Delivery through the existing DiscordSRV bot: Booster, Twitch Subscriber or staff-approved Discord VIP eligibility is retained before linking, then delivered once to one linked Minecraft account. Ending support or unlinking never removes VIP. Existing direct permanent Minecraft VIP memberships can backfill Discord VIP without changing other ranks or primary groups.
+- It ran on the server in 1.27.0 and 1.27.1 but was never merged, so every release from 1.28.0 to 1.40.1 left it out. It uses the same `vip-sync.yml` and `vip-entitlements.properties`, so saved awards carry over. A server whose `vip-sync.yml` already says `mode: live` starts delivering as soon as it starts; new installs start in audit mode.
+
+## Paper 1.40.1
+- **Snowfall: animals can't jump fences any more.** Snow now piles up to 2 layers instead of 3 (`max-layers` in snowfall.yml, replaces `accumulation-height`). Three layers raise the ground by 0.25 blocks, just enough for a jumping animal to clear a fence. Snow already 3 layers deep is lowered to 2 once per chunk, as chunks load.
+- **Snowfall: no snow on parkour courses.** Snow never settles on built blocks inside the `snow-free` boxes in snowfall.yml (default: Puddle, Deep End and Fred), and snow already there is cleared. Ground and leaves inside the boxes still get snow.
+
+## Paper 1.40.0
+- **Minigame Tournament: playing alone counts.** Thimble, Archery, Snake, Block Party, TNT Run and Mob Arena are now ranked by the best score in the hour (reported by Skript with `/weeklyevent score <player> <score> <game>`), so a solo round can win. Each has a minimum score (`tournament.min-scores`). Before, only wins against other players counted, and quiet weeks ended with "nobody scored".
+- Games that need opponents still go by wins, but are only picked when at least `versus-min-online` players (default 4) were online at once during the last tournament. The announcement says when a game needs an opponent.
+
+## Paper 1.39.1
+- **Faction War: gambling and Parkour prizes no longer count as money earned.** Slots and Blackjack payouts (returned bets too) and Parkour prizes are left out of the war score and the all-time records. Before, a $15,000 Blackjack bet that hit a natural counted as $37,500 earned. Money from jobs and sales in the same moment still counts.
+
+## Paper 1.39.0
+- **Snowfall (new).** `/snowfall on` brings winter to the temperate biomes of the main world (plains, forests, taigas, windswept hills, swamps, rivers, beaches...; the list is in snowfall.yml), like the Bedrock add-on. It writes a small datapack, built from the server's own vanilla biome files, that makes those biomes cold: after a restart, snow really falls there and piles up (`accumulation-height`, default 3 layers). Ice never forms in those biomes while it's on, so rivers and ponds stay open. `/snowfall off` removes the datapack (restart again) and starts the Thaw: for `thaw-days` (default 7), snow layers open to the sky in those biomes melt bit by bit near players. Full snow blocks, ice you placed, and anything under a roof are left alone. Java players see the snow falling; Bedrock players (Geyser) may still see rain, but the snow piles up for them too. Staff: `/snowfall [status|on|off|thaw [on|off]]` (`cobertoutilities.snowfall`, op).
+
+## Paper 1.38.3
+- Prank button "Lightning strike" no longer strikes lightning: it plays thunder and a burst of sparks at the player instead, so it does no damage, starts no fire and can't give the lightning advancement.
+
+## Paper 1.38.2
+- Event History board: the Coming Up embeds no longer put a 📅 in front of each event's own icon.
+
+## Paper 1.38.1
+- **Event History board: one embed per section.** The board in #events is still one message (edited in place), but the Event History, the Faction War records and each Coming Up event now get their own embed, so they are easier to read.
+
+## Paper 1.38.0
+- **Crate Drop: crates stay away from bases and protected areas.** Crates are no longer hidden in or within `claim-buffer` blocks (default 20) of a claim, or of a WorldGuard region (faction HQs, the Market, arenas...), so nobody gets crates on their doorstep. Regions in `allowed-regions` (default spawn, practice_arena, practice_bridge) are still fine. Crates now land 150 to 600 blocks from The Oasis on the live server (was 1500).
+
+## Paper 1.37.1
+- **Fixed: `/market sticky` showed `\n` as text.** Line breaks written as `\n` are now real line breaks, as in `/market announce`.
+
+## Paper 1.37.0
+- **Market Board: messages that are posted once and then edited.** New `/market sticky <name> <text>`: the first time it posts a message in the market channel, and every time after that it edits that same message (one per name; a deleted one is posted again). The server's NPC shops use it for their daily stock, which used to be a new post per shop every day.
+
+## Paper 1.36.0
+- **Crates show their name when you look at them.** Look at a Crate, Spooky Crate or Holiday Crate from up to 6 blocks away and its name floats over it, in the crate's colour, like the names of the Oasis animals. Only the player looking sees it. The name is a text display that isn't saved: it appears when somebody looks and is removed when nobody does.
+
+## Paper 1.35.0
+- **Faction War: Control Point time goes to whoever captured the point.** The Fighters in the ring when a point is captured now earn its time for every second their faction holds it, even after they leave. Before, a player only earned time while standing in the ring of a point their faction already held, so capturing all three points and holding them all week could show as a few seconds. Teammates still earn time for the seconds they stand in a held point's ring. The capturers are saved with the war (`capturers` in weekly-event-data.yml), so restarts don't lose them. The faction's own total is unchanged.
+
+## Paper 1.34.0
+- **Crates and Spooky Crates get their own look too.** With the server resource pack (1.5.0; Bedrock pack 1.7.0) the Crate is a wooden loot crate and the Spooky Crate a haunted one, shown over the barrel or carved pumpkin the same way as the Holiday Crate (custom model data 4502 and 4503). Crates already placed get the look by themselves.
+- Every crate sparkles when a player is within 24 blocks: orange sparks on a Crate, blue soul flames on a Spooky Crate, white sparkles on a Holiday Crate. `crate_sparkle: false` in config.yml turns it off (it replaces `holiday_crate_sparkle`, which still works).
+
+## Paper 1.33.0
+- **Holiday Crate: a wrapped present.** The Holiday Crate is now a full block (red concrete by default) with the server resource pack's present look over it, the same way the Beverages machines and the Slot Machine get theirs (custom model data 4501; server resource pack 1.4.0, Bedrock pack 1.6.0 with GeyserDisplayEntity). Without the pack it's the plain block. Holiday Crates already placed as present heads change over by themselves; `blocks.holiday_crate: PLAYER_HEAD` in config.yml keeps the old head.
+- Holiday Crates sparkle softly when a player is within 24 blocks, so they stand out. `holiday_crate_sparkle: false` in config.yml turns it off.
+
+## Paper 1.32.0
+- **Black Market: the Stolen Key.** On some nights (`stolen_key.chance` in black-market.yml, default 40%) Shady Pete's menu has a Stolen Key in its own slot under the goods. It has its own count (`stock`, default 5 a night) and a per-player limit (`per_player`, default 2), never takes the place of a good and is never swapped for dirt. Buying one takes `price` (default $1,500) and runs `command` from the console with `{player}` as the buyer (default: a PhoenixCrates key for the `lockbox` crate). `state.key.out` in the file says whether tonight is a key night, for server scripts that place the lockbox. Staff: `/blackmarket key <on|off>` for tonight; `/blackmarket status` shows it. `stolen_key.enabled: false` turns it off.
+
+## Paper 1.31.0
+- **Faction War records.** Wars won per faction and every player's all-time totals (wars played and won, kills, money earned, Control Point time, service, category stars, prize money) are kept for good in `faction-war-stats.yml`. `/event records` shows them, the Discord Event History board gets a **Faction War records** field, and the file's `board` lines feed the board at The Oasis.
+- **Reward receipts.** When a war ends, each player gets their own chat message listing exactly what they received (place prize, category bonus, Winner's Club access) and the total added to their balance. Players who were offline get it the next time they log in.
+- **Who got what.** When a war ends, a second post in the Event Updates thread lists every paid player by faction with their total and any bonus, and `/event results` shows the same for the last war.
+- The Faction War announcement now says the winning faction gets into the Winner's Club.
+
+## Paper 1.30.0
+- **Market Board: Player Stalls.** A new field lists the Market District stalls, their owners and what each sells, read from `stall-listings.yml` in the plugin folder (the server writes it). With no stalls it invites players to claim one (no fees, unlike the Auction House). `show-stalls` in market-board.yml.
+- **Black Market: quiet mode.** `announce` in black-market.yml (`/blackmarket announce <on|off>`): off stops the chat messages when Shady Pete appears (with the hint) and leaves, so players find him, hear about him, or check `/bm`.
+
+## Paper 1.29.1
+- Leaderboard: players who haven't joined in `inactive-days` (default 90) are left off.
+
+## Paper 1.29.0
+- The Event History board and `/event` can list events that run somewhere else (`other-events` in `weekly-event.yml`): a title, a first date, how often it repeats and how long it lasts. The Legacy Worlds vote is the first: it shows when it opens, then as ON NOW until the world changes.
+
+## Paper 1.28.0
+- `/chattoggle` (also `/deafen`) hides other players' chat messages from you, and turns them back on. Private messages, announcements and event messages still show. It stays on across logins, with a reminder when you join.
+
+## Paper 1.27.1
+- Minigame Tournament and Race Night choose a different game from the previous week. The tournament can also pick races, ranked by fastest time.
 
 ## Paper 1.26.15
 - Blackjack wagers and payouts have their own Spending today category, visible even before the first hand of the day. Completed and forfeited hands count toward `/spending`; natural Blackjack wins can appear in the Transactions feed.

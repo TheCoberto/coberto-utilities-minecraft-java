@@ -15,16 +15,26 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -33,21 +43,31 @@ import java.util.concurrent.ThreadLocalRandom;
  * breaking it gives nothing. Operators change what each crate drops with
  * /crates.
  */
-public final class Crates implements TabExecutor {
-	private record CrateKind(String key, String name, NamedTextColor color, Particle particle, Material material)
-			implements SpecialBlocks.Kind {
+public final class Crates implements TabExecutor, Listener {
+	/**
+	 * model is the server resource pack's look for the crate (custom model data on the block's
+	 * item); sparkle is the particle that floats around it so players notice it.
+	 */
+	private record CrateKind(String key, String name, NamedTextColor color, Particle particle, Material material,
+			int model, Particle sparkle) implements SpecialBlocks.Kind {
 		@Override public String id() { return key; }
 		@Override public String lore() { return "Hide it for players to find. Using it pops out loot."; }
 		@Override public Material defaultMaterial() { return material; }
 		@Override public boolean dropsItem() { return false; }
 		@Override public void use(Player player, Block block, boolean sneak) { instance.open(block, player, this); }
 
-		/** A Holiday Crate placed as a player head looks like a wrapped present (Bedrock sees it too, via Geyser). */
 		@Override
 		public void placed(Player player, Block block) {
-			if ("holiday_crate".equals(key)) presentTexture(block);
+			instance.dress(block, this);
+		}
+
+		@Override
+		public void removed(Block block) {
+			instance.skin.remove(block);
 		}
 	}
+
+	private static final String HOLIDAY = "holiday_crate";
 
 	/** "Present (red)" from minecraft-heads.com (textures.minecraft.net hash). */
 	private static final String PRESENT_TEXTURE = "https://textures.minecraft.net/texture/bd72759dbfb3ad6cc04e13e3b3905bf4b2589a715c70d84627a716d73beb00f4";
@@ -88,18 +108,24 @@ public final class Crates implements TabExecutor {
 		List<Entry> loot = new ArrayList<>();
 	}
 
+	private final JavaPlugin plugin;
 	private final SpecialBlocks blocks;
+	private final BlockSkin skin;
 	private final Store store;
 	private final Map<String, CrateKind> kinds = new LinkedHashMap<>();
 	private final Map<String, Crate> crates = new HashMap<>();
 
 	Crates(JavaPlugin plugin, SpecialBlocks blocks) {
 		instance = this;
+		this.plugin = plugin;
 		this.blocks = blocks;
+		this.skin = new BlockSkin(plugin);
 		for (CrateKind kind : List.of(
-				new CrateKind("crate", "Crate", NamedTextColor.GOLD, Particle.HAPPY_VILLAGER, Material.BARREL),
-				new CrateKind("spooky_crate", "Spooky Crate", NamedTextColor.DARK_PURPLE, Particle.SOUL, Material.CARVED_PUMPKIN),
-				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.PLAYER_HEAD))) {
+				new CrateKind("crate", "Crate", NamedTextColor.GOLD, Particle.HAPPY_VILLAGER, Material.BARREL, 4502, Particle.WAX_ON),
+				new CrateKind("spooky_crate", "Spooky Crate", NamedTextColor.DARK_PURPLE, Particle.SOUL, Material.CARVED_PUMPKIN,
+						4503, Particle.SOUL_FIRE_FLAME),
+				new CrateKind("holiday_crate", "Holiday Crate", NamedTextColor.RED, Particle.TOTEM_OF_UNDYING, Material.RED_CONCRETE,
+						4501, Particle.END_ROD))) {
 			kinds.put(kind.key(), kind);
 			blocks.register(kind);
 		}
@@ -121,6 +147,117 @@ public final class Crates implements TabExecutor {
 		}
 		plugin.getCommand("crates").setExecutor(this);
 		plugin.getCommand("crates").setTabCompleter(this);
+		Bukkit.getPluginManager().registerEvents(this, plugin);
+		Bukkit.getScheduler().runTaskTimer(plugin, this::tickLooks, 40L, 10L);
+		Bukkit.getScheduler().runTaskTimer(plugin, this::tickLabels, 40L, 4L);
+	}
+
+	// ---------- The crates' looks ----------
+
+	/**
+	 * A crate that's a full block gets the resource pack's look (an item display over it, see
+	 * {@link BlockSkin}). A Holiday Crate placed as a player head gets a present skin instead.
+	 */
+	private void dress(Block block, CrateKind kind) {
+		if (block.getState() instanceof org.bukkit.block.Skull) {
+			if (HOLIDAY.equals(kind.key())) presentTexture(block);
+			return;
+		}
+		if (!block.getType().isOccluding() || !block.getChunk().isEntitiesLoaded()) return;
+		ItemStack model = new ItemStack(block.getType());
+		model.editMeta(meta -> meta.setCustomModelData(kind.model()));
+		skin.add(block, model);
+	}
+
+	private int lookTicks;
+
+	/**
+	 * Twice a second: a sparkle over each crate with a player around, and Holiday Crates placed as
+	 * player heads (the look before 1.33.0) become the block from config.yml. Every 2 seconds any
+	 * crate that has no skin gets its skin.
+	 */
+	private void tickLooks() {
+		boolean check = lookTicks++ % 4 == 0;
+		// holiday_crate_sparkle was 1.33.0's name for it, when only Holiday Crates sparkled.
+		boolean sparkle = plugin.getConfig().getBoolean("crate_sparkle", plugin.getConfig().getBoolean("holiday_crate_sparkle", true));
+		ThreadLocalRandom random = ThreadLocalRandom.current();
+		for (CrateKind kind : kinds.values()) {
+			Material material = blocks.material(kind);
+			boolean wasHead = HOLIDAY.equals(kind.key()) && material != Material.PLAYER_HEAD;
+			for (String key : blocks.placedOf(kind)) {
+				Block block = SpecialBlocks.block(key);
+				if (block == null || !block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) continue;
+				// Before kindAt, which forgets a crate whose block isn't the one from config.yml.
+				if (wasHead && block.getType() == Material.PLAYER_HEAD) block.setType(material, false);
+				if (blocks.kindAt(block) != kind) continue;
+				if (check && material.isOccluding() && block.getChunk().isEntitiesLoaded() && !skin.has(block)) dress(block, kind);
+				if (!sparkle) continue;
+				Location center = SpecialBlocks.center(block);
+				if (center.getNearbyPlayers(24).isEmpty()) continue;
+				block.getWorld().spawnParticle(kind.sparkle(), center.add(random.nextDouble(-0.6, 0.6), random.nextDouble(-0.2, 0.9),
+						random.nextDouble(-0.6, 0.6)), 1, 0, 0, 0, 0.005);
+			}
+		}
+	}
+
+	// ---------- The name over a crate you look at ----------
+
+	/** Crate (position key) -> its floating name. Only exists while somebody is looking at the crate. */
+	private final Map<String, TextDisplay> labels = new HashMap<>();
+	/** Player -> the crate they're looking at. */
+	private final Map<UUID, String> looking = new HashMap<>();
+
+	/**
+	 * Five times a second: a player looking at a crate from up to 6 blocks sees its name float over
+	 * it, like the names of the Oasis animals. The name is a text display only that player is shown;
+	 * it isn't saved, and it's removed once nobody looks at the crate.
+	 */
+	private void tickLabels() {
+		Set<String> wanted = new HashSet<>();
+		Set<UUID> online = new HashSet<>();
+		for (Player player : Bukkit.getOnlinePlayers()) {
+			UUID id = player.getUniqueId();
+			online.add(id);
+			Block block = player.getTargetBlockExact(6);
+			CrateKind kind = block != null && blocks.kindAt(block) instanceof CrateKind k ? k : null;
+			String key = kind == null ? null : SpecialBlocks.key(block);
+			String old = looking.get(id);
+			if (!Objects.equals(old, key)) {
+				TextDisplay before = old == null ? null : labels.get(old);
+				if (before != null && before.isValid()) player.hideEntity(plugin, before);
+				if (key == null) looking.remove(id);
+				else looking.put(id, key);
+			}
+			if (key == null) continue;
+			wanted.add(key);
+			TextDisplay label = labels.get(key);
+			if (label == null || !label.isValid()) {
+				label = block.getWorld().spawn(block.getLocation().add(0.5, 1.35, 0.5), TextDisplay.class, text -> {
+					text.text(Component.text(kind.name(), kind.color()));
+					text.setBillboard(Display.Billboard.CENTER);
+					text.setShadowed(true);
+					text.setVisibleByDefault(false);
+					text.setPersistent(false);
+				});
+				labels.put(key, label);
+			}
+			if (!player.canSee(label)) player.showEntity(plugin, label);
+		}
+		looking.keySet().retainAll(online);
+		labels.entrySet().removeIf(e -> {
+			if (wanted.contains(e.getKey())) return false;
+			e.getValue().remove();
+			return true;
+		});
+	}
+
+	/** A skin whose crate went away while its entities weren't loaded is removed when they load. */
+	@EventHandler
+	public void onEntitiesLoad(EntitiesLoadEvent event) {
+		for (Entity entity : event.getEntities()) {
+			Block block = skin.blockOf(entity);
+			if (block != null && !(blocks.kindAt(block) instanceof CrateKind)) entity.remove();
+		}
 	}
 
 	private void save() {

@@ -148,8 +148,8 @@ public final class Spending implements TabExecutor, Listener {
 		return instance;
 	}
 
-	/** Called with every purchase (the Market Board's feed). */
-	void onPurchase(Consumer<Purchase> listener) {
+	/** Called with every purchase (the Market Board feed, the Faction War). */
+	public void onPurchase(Consumer<Purchase> listener) {
 		listeners.add(listener);
 	}
 

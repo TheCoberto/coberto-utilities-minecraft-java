@@ -2,6 +2,7 @@ package com.thecoberto.utilities.events;
 
 import com.thecoberto.utilities.Crates;
 import com.thecoberto.utilities.Msg;
+import com.thecoberto.utilities.market.Spending;
 import com.thecoberto.utilities.Money;
 import com.thecoberto.utilities.SpecialBlocks;
 import com.thecoberto.utilities.discord.Json;
@@ -60,7 +61,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	private static final List<String> SYSTEMS = List.of("war", "crates", "tournament", "race");
 
 	private final JavaPlugin plugin;
-	private final File settingsFile, dataFile;
+	private final File settingsFile, dataFile, recordsFile;
+	private final WarStats records = new WarStats();
 	private YamlConfiguration settings, data;
 
 	private final List<ControlPoint> points = new ArrayList<>();
@@ -78,6 +80,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		if (!settingsFile.exists()) plugin.saveResource("weekly-event.yml", false);
 		settings = YamlConfiguration.loadConfiguration(settingsFile);
 		data = YamlConfiguration.loadConfiguration(dataFile);
+		recordsFile = new File(plugin.getDataFolder(), "faction-war-stats.yml");
+		records.load(recordsFile);
 		loadPoints();
 		war = new FactionWar(this, points, WeeklyEvent::factionOf, WeeklyEvent::factionName);
 		crates = new CrateDrop(this, blocks);
@@ -87,7 +91,12 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		crates.load(data.getConfigurationSection("crates"));
 		tournament.load(data.getConfigurationSection("tournament"));
 		race.load(data.getConfigurationSection("race"));
+		long now = Instant.now().getEpochSecond();
+		boolean repairedTournament = tournament.repairLegacySchedule(data.getConfigurationSection("tournament"), data.getStringList("history"), now);
+		boolean repairedRace = race.repairLegacySchedule(data.getConfigurationSection("race"), data.getStringList("history"), now);
+		if (repairedTournament || repairedRace) save();
 
+		if (Spending.get() != null) Spending.get().onPurchase(this::onBet);
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 		plugin.getCommand("weeklyevent").setExecutor(this);
 		plugin.getCommand("weeklyevent").setTabCompleter(this);
@@ -114,6 +123,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	// ---------------------------------------------------------------- Host
 
 	@Override public JavaPlugin plugin() { return plugin; }
+
+	@Override public Player onlinePlayer(String name) { return Bukkit.getPlayerExact(name); }
 
 	@Override
 	public ConfigurationSection settings(String path) {
@@ -159,6 +170,17 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			data.save(dataFile);
 		} catch (IOException e) {
 			plugin.getLogger().warning("Weekly Event: couldn't save weekly-event-data.yml: " + e);
+		}
+	}
+
+	@Override public WarStats records() { return records; }
+
+	@Override
+	public void saveRecords() {
+		try {
+			records.save(recordsFile);
+		} catch (IOException e) {
+			plugin.getLogger().warning("Weekly Event: couldn't save faction-war-stats.yml: " + e);
 		}
 	}
 
@@ -239,15 +261,35 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		String url = data.getString("webhook-url", "");
 		if (!Webhook.looksValid(url)) return;
 		List<String> history = data.getStringList("history");
-		StringBuilder upcoming = new StringBuilder();
-		for (String line : allStatus(false)) upcoming.append(line.replace("   ", "")).append('\n');
-		Map<String, Object> embed = new LinkedHashMap<>();
-		embed.put("title", "🏆 Event History");
-		embed.put("description", (history.isEmpty() ? "*No events yet.*" : String.join("\n", history)) + "\n\n**Coming up**\n" + upcoming);
-		embed.put("color", 0xF1C40F);
+		// One message, several embeds: the history, the war records, then one per upcoming event.
+		List<Map<String, Object>> embeds = new ArrayList<>();
+		embeds.add(boardEmbed("🏆 Event History", history.isEmpty() ? "*No events yet.*" : String.join("\n", history), 0xF1C40F));
+		if (records.wars() > 0) {
+			embeds.add(boardEmbed("⚔️ Faction War records (" + records.wars() + (records.wars() == 1 ? " war)" : " wars)"),
+					records.discord(WeeklyEvent::factionName, 5), 0xC0392B));
+		}
+		// Each event's status starts with an unindented line; indented lines after it belong to it.
+		String title = null;
+		StringBuilder detail = new StringBuilder();
+		List<String[]> upcoming = new ArrayList<>();
+		for (String line : allStatus(false)) {
+			if (!line.startsWith(" ") || title == null) {
+				if (title != null) upcoming.add(new String[] {title, detail.toString().trim()});
+				title = line.trim();
+				detail.setLength(0);
+			} else {
+				detail.append(line.trim()).append('\n');
+			}
+		}
+		if (title != null) upcoming.add(new String[] {title, detail.toString().trim()});
+		for (String[] event : upcoming) {
+			if (embeds.size() >= 10) break;   // Discord's limit per message
+			String t = event[0].length() > 256 ? event[0].substring(0, 253) + "..." : event[0];
+			embeds.add(boardEmbed(t, event[1], 0x3498DB));
+		}
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("username", settings.getString("webhook-name", "Kingdom Events"));
-		body.put("embeds", List.of(embed));
+		body.put("embeds", embeds);
 		body.put("allowed_mentions", Map.of("parse", List.of()));
 		String json = Json.write(body);
 		if (json.equals(lastBoardJson)) return;
@@ -268,6 +310,14 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				plugin.getLogger().warning("Weekly Event: couldn't update the Event History board: " + e);
 			}
 		});
+	}
+
+	private static Map<String, Object> boardEmbed(String title, String description, int color) {
+		Map<String, Object> embed = new LinkedHashMap<>();
+		embed.put("title", title);
+		if (description != null && !description.isBlank()) embed.put("description", description);
+		embed.put("color", color);
+		return embed;
 	}
 
 	// ---------------------------------------------------------------- Control Points
@@ -384,6 +434,12 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			if (war.battling()) p.sendMessage(prefix().append(Component.text("The Faction War is on! /event for the standings.", NamedTextColor.RED)));
 			if (tournament.running()) p.sendMessage(prefix().append(Component.text(tournament.title() + " is on right now! /event", NamedTextColor.GREEN)));
 			if (race.running()) p.sendMessage(prefix().append(Component.text(race.title() + " is on right now! /event", NamedTextColor.GREEN)));
+			// Faction War rewards paid while they were offline.
+			List<String> receipts = records.takeReceipts(p.getName());
+			if (!receipts.isEmpty()) {
+				for (String receipt : receipts) FactionWar.sendReceipt(p, receipt);
+				saveRecords();
+			}
 		}, 100L);
 	}
 
@@ -414,6 +470,13 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		});
 	}
 
+	/** Casino winnings (and returned bets) aren't money earned for the Faction War. */
+	private void onBet(Spending.Purchase bet) {
+		if (!Spending.SLOTS.equals(bet.kind()) && !Spending.BLACKJACK.equals(bet.kind())) return;
+		Player player = Bukkit.getPlayerExact(bet.player());
+		if (player != null) war.gamblingPayout(player, bet.won());
+	}
+
 	private static Component prefix() {
 		return Component.text("[Weekly Event] ", NamedTextColor.GOLD);
 	}
@@ -425,6 +488,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		for (List<String> part : List.of(war.status(), crates.status(), tournament.status(), race.status())) {
 			for (String line : part) if (includeOff || !line.endsWith(": off")) lines.add(line);
 		}
+		lines.addAll(OtherEvents.status(settings, Instant.now().getEpochSecond(), zone()));   // events run elsewhere
 		return lines;
 	}
 
@@ -436,6 +500,15 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			case "win" -> {
 				// From Skript (console): a minigame win.
 				if (admin && args.length >= 3) tournament.win(args[1], String.join(" ", List.of(args).subList(2, args.length)));
+			}
+			case "score" -> {
+				// From Skript (console): a finished round, /weeklyevent score <player> <score> <game>.
+				if (!admin || args.length < 4) return true;
+				try {
+					double points = Double.parseDouble(args[2]);
+					if (Double.isFinite(points)) tournament.score(args[1], points, String.join(" ", List.of(args).subList(3, args.length)));
+				} catch (NumberFormatException ignored) {
+				}
 			}
 			case "service" -> {
 				// From Skript (console): /weeklyevent service <player> <points> <why...> (a Daily Bounty done: 10).
@@ -451,7 +524,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				// From Skript (console): a race finish.
 				if (!admin || args.length < 4) return true;
 				try {
-					race.time(args[1], Double.parseDouble(args[2]), String.join(" ", List.of(args).subList(3, args.length)));
+					double seconds = Double.parseDouble(args[2]);
+					String game = String.join(" ", List.of(args).subList(3, args.length));
+					race.time(args[1], seconds, game);
+					tournament.time(args[1], seconds, game);
 				} catch (NumberFormatException ignored) {
 				}
 			}
@@ -474,6 +550,32 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 				// The top 5 players in each Faction War category.
 				sender.sendMessage(prefix().append(Component.text("Faction War top players:", NamedTextColor.YELLOW)));
 				for (String line : war.topPlayers(5)) sender.sendMessage(Component.text(" " + line, NamedTextColor.WHITE));
+			}
+			case "results" -> {
+				// The last Faction War: who got what, by faction.
+				if (records.lastResults().isEmpty()) {
+					sender.sendMessage(prefix().append(Component.text("No Faction War has finished yet.", NamedTextColor.GRAY)));
+					return true;
+				}
+				sender.sendMessage(prefix().append(Component.text("Last Faction War (" + records.lastTitle() + "): who got what", NamedTextColor.YELLOW)));
+				for (String line : records.lastResults()) {
+					sender.sendMessage(Component.text(" " + line, line.startsWith(" ") ? NamedTextColor.WHITE : NamedTextColor.GOLD));
+				}
+			}
+			case "records" -> {
+				// The all-time Faction War records: wars won, most wins, the best of each category.
+				sender.sendMessage(prefix().append(Component.text("Faction War records:", NamedTextColor.YELLOW)));
+				List<String> lines = new ArrayList<>(records.boardLines(5));
+				if (records.wars() > 0) {
+					// The top 5 of each category instead of the board's single leader.
+					lines = new ArrayList<>(lines.subList(0, lines.size() - 4));
+					lines.addAll(records.leaderLines(5));
+				}
+				String mine = sender instanceof Player p ? records.mine(p.getName()) : null;
+				if (mine != null) lines.add(mine);
+				for (String line : lines) {
+					sender.sendMessage(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand().deserialize(" " + line));
+				}
 			}
 			case "points" -> {
 				// Everyone: who holds each Control Point, where it is, and how far away.
@@ -604,8 +706,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			plugin.getLogger().warning("Weekly Event: Economy did not deposit the " + Money.format(amount) + " payout for " + args[2] + ".");
 			return;
 		}
-		if (args[1].equalsIgnoreCase("parkour")) war.parkourPayout(player, paid);
-		else war.resync(player);
+		war.resync(player); // neither kind counts as earned for the Faction War
 	}
 
 	/** /weeklyevent <war|crates|tournament|race> <on|off|start|stop|drop>. */
@@ -636,12 +737,24 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 					}
 					case "crates" -> crates.drop();
 					case "tournament" -> {
-						if (tournament.running()) Msg.error(sender, "It's already running.");
-						else tournament.startNow();
+						if (tournament.running()) {
+							Msg.error(sender, "It's already running.");
+							return;
+						}
+						if (!tournament.startNow()) {
+							Msg.error(sender, "Cannot start: configure a different tournament game in weekly-event.yml.");
+							return;
+						}
 					}
 					default -> {
-						if (race.running()) Msg.error(sender, "It's already running.");
-						else race.startNow();
+						if (race.running()) {
+							Msg.error(sender, "It's already running.");
+							return;
+						}
+						if (!race.startNow()) {
+							Msg.error(sender, "Cannot start: configure a different race game in weekly-event.yml.");
+							return;
+						}
 					}
 				}
 				sender.sendMessage(Component.text("Started " + which + ".", NamedTextColor.GREEN));
@@ -679,10 +792,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (!sender.hasPermission(ADMIN)) return args.length == 1 ? Msg.matching(List.of("me", "top", "points"), args[0]) : List.of();
+		if (!sender.hasPermission(ADMIN)) return args.length == 1 ? Msg.matching(List.of("me", "top", "results", "records", "points"), args[0]) : List.of();
 		if (args.length == 1) {
 			List<String> all = new ArrayList<>(SYSTEMS);
-			all.addAll(List.of("me", "top", "points", "rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
+			all.addAll(List.of("me", "top", "results", "records", "points","rebuildpoint", "board", "webhook", "thread", "adjust", "reload"));
 			return Msg.matching(all, args[0]);
 		}
 		if (args.length == 2 && SYSTEMS.contains(args[0].toLowerCase(Locale.ROOT))) {

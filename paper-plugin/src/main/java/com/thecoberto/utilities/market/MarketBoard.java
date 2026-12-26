@@ -306,6 +306,10 @@ public final class MarketBoard implements TabExecutor {
 			fields.add(field("🧾 Spending today", spendingSummary(Spending.get().today()), false));
 		}
 
+		if (settings.getBoolean("show-stalls", true)) {
+			fields.add(field("🏪 Player Stalls · /warp market", stallsField(), false));
+		}
+
 		if (settings.getBoolean("show-price-moves", true) && shop != null) {
 			int moves = Math.max(1, Math.min(15, settings.getInt("price-moves", 8)));
 			List<String[]> down = new ArrayList<>(), up = new ArrayList<>();
@@ -324,6 +328,47 @@ public final class MarketBoard implements TabExecutor {
 		e.put("footer", Map.of("text", "Today's numbers start over at midnight · Last change"));
 		e.put("timestamp", Instant.ofEpochSecond(System.currentTimeMillis() / 60000 * 60).toString());
 		return e;
+	}
+
+	/**
+	 * The Market District stalls and what they sell, from stall-listings.yml (written by the server's
+	 * Skript stall scanner): stalls.&lt;n&gt;.owner and stalls.&lt;n&gt;.listings (one line per shop sign).
+	 */
+	private String stallsField() {
+		java.io.File file = new java.io.File(plugin.getDataFolder(), "stall-listings.yml");
+		String none = "*No player shops yet.* Claim a free stall with `/stall claim`: no fees, unlike the Auction House.";
+		if (!file.exists()) return none;
+		org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+		org.bukkit.configuration.ConfigurationSection stalls = y.getConfigurationSection("stalls");
+		if (stalls == null || stalls.getKeys(false).isEmpty()) return none;
+		StringBuilder b = new StringBuilder();
+		List<String> keys = new ArrayList<>(stalls.getKeys(false));
+		keys.sort(java.util.Comparator.comparingInt(k -> {
+			try { return Integer.parseInt(k); } catch (NumberFormatException ex) { return 99; }
+		}));
+		for (String k : keys) {
+			String owner = stalls.getString(k + ".owner", "?");
+			List<String> listings = stalls.getStringList(k + ".listings");
+			String head = "**Stall " + k + "** · " + escape(owner) + "\n";
+			if (b.length() + head.length() > 980) break;
+			b.append(head);
+			if (listings.isEmpty()) {
+				b.append("  *Nothing for sale yet*\n");
+				continue;
+			}
+			int shown = 0;
+			for (String l : listings) {
+				String line = "  " + escape(l) + "\n";
+				if (b.length() + line.length() > 980 || shown >= 6) {
+					b.append("  *…and more at the stall*\n");
+					break;
+				}
+				b.append(line);
+				shown++;
+			}
+		}
+		if (b.length() + 60 < 1024) b.append("-# No fees at stalls. Free stalls: `/stall claim`");
+		return b.toString();
 	}
 
 	static String spendingSummary(Spending.Ledger day) {
@@ -556,6 +601,57 @@ public final class MarketBoard implements TabExecutor {
 		});
 	}
 
+	/**
+	 * A message in the market channel that is posted once and edited from then on (the NPC shops'
+	 * daily stock, so a new post every day doesn't bury the channel). Each key has its own message;
+	 * a deleted one is posted again.
+	 */
+	private void sticky(CommandSender sender, String key, String text) {
+		String webhookUrl = data.getString("webhook-url", "");
+		if (!Webhook.looksValid(webhookUrl)) {
+			Msg.error(sender, "No webhook set. Run /market webhook <url>.");
+			return;
+		}
+		String path = "sticky-message-id." + key;
+		String id = data.getString(path, "");
+		Map<String, Object> e = new LinkedHashMap<>();
+		e.put("description", text.replace("\\n", "\n"));
+		e.put("color", settings.getInt("board-color", 0xF1C40F));
+		e.put("footer", Map.of("text", "Updated"));
+		e.put("timestamp", Instant.now().toString());
+		String json = Json.write(message(List.of(e)));
+		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+			try {
+				Webhook webhook = new Webhook(webhookUrl);
+				if (!id.isBlank()) {
+					Webhook.Result edited = webhook.edit(id, json);
+					if (edited.ok()) {
+						report(sender, "Updated the " + key + " message.", false);
+						return;
+					}
+					if (edited.status() != 404) {
+						failed("editing the " + key + " message", edited);
+						report(sender, "The " + key + " message didn't update; see the console.", true);
+						return;
+					}
+				}
+				Webhook.Result posted = webhook.post(json, null);
+				if (!posted.ok() || posted.messageId() == null) {
+					failed("posting the " + key + " message", posted);
+					report(sender, "The " + key + " message didn't post; see the console.", true);
+					return;
+				}
+				Bukkit.getScheduler().runTask(plugin, () -> {
+					data.set(path, posted.messageId());
+					saveData();
+				});
+				report(sender, "Posted the " + key + " message; it will be edited from now on.", false);
+			} catch (Exception ex) {
+				plugin.getLogger().warning("Market Board couldn't reach Discord (" + key + " message): " + ex);
+			}
+		});
+	}
+
 	// ---------------------------------------------------------------- Discord helpers
 
 	private interface Call {
@@ -699,6 +795,15 @@ public final class MarketBoard implements TabExecutor {
 				}
 				announce(sender, text);
 			}
+			case "sticky" -> {
+				String key = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_-]", "") : "";
+				String text = Msg.join(args, 2);
+				if (key.isEmpty() || text.isEmpty()) {
+					Msg.error(sender, "Usage: /market sticky <name> <text> (one message per name, edited in place; \n for a new line).");
+					return true;
+				}
+				sticky(sender, key, text);
+			}
 			case "status" -> {
 				sender.sendMessage(Component.text("Market Board: " + (tasks.isEmpty() ? "off" : "on")
 						+ " · shop: " + (shop == null ? "not found" : shop.name() + ", " + catalog.byKey.size() + " items"), NamedTextColor.GOLD));
@@ -716,7 +821,7 @@ public final class MarketBoard implements TabExecutor {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (args.length == 1) return Msg.matching(List.of("status", "refresh", "note", "announce", "repost", "reload", "webhook"), args[0]);
+		if (args.length == 1) return Msg.matching(List.of("status", "refresh", "note", "announce", "sticky", "repost", "reload", "webhook"), args[0]);
 		if (args.length == 2 && args[0].equalsIgnoreCase("note")) return Msg.matching(List.of("clear"), args[1]);
 		return List.of();
 	}
