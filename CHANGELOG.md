@@ -2,6 +2,10 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.41.0
+- **Permanent VIP automation is back.** Delivery through the existing DiscordSRV bot: Booster, Twitch Subscriber or staff-approved Discord VIP eligibility is retained before linking, then delivered once to one linked Minecraft account. Ending support or unlinking never removes VIP. Existing direct permanent Minecraft VIP memberships can backfill Discord VIP without changing other ranks or primary groups.
+- It ran on the server in 1.27.0 and 1.27.1 but was never merged, so every release from 1.28.0 to 1.40.1 left it out. It uses the same `vip-sync.yml` and `vip-entitlements.properties`, so saved awards carry over. A server whose `vip-sync.yml` already says `mode: live` starts delivering as soon as it starts; new installs start in audit mode.
+
 ## Paper 1.40.1
 - **Snowfall: animals can't jump fences any more.** Snow now piles up to 2 layers instead of 3 (`max-layers` in snowfall.yml, replaces `accumulation-height`). Three layers raise the ground by 0.25 blocks, just enough for a jumping animal to clear a fence. Snow already 3 layers deep is lowered to 2 once per chunk, as chunks load.
 - **Snowfall: no snow on parkour courses.** Snow never settles on built blocks inside the `snow-free` boxes in snowfall.yml (default: Puddle, Deep End and Fred), and snow already there is cleared. Ground and leaves inside the boxes still get snow.

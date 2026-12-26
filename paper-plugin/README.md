@@ -2,8 +2,6 @@
 
 Server-side version of Coberto's Utilities for Paper servers. Players don't need any mods, and it works for Bedrock players joining through Geyser.
 
-The live 1.27.1 build includes the existing VIP code from the unmerged `draft/permanent-vip-automation` branch. Until that work is reconciled, use the `paper-v1.27.1` release source rather than building `main` for the live server.
-
 It has **Classes**, **Activity Rewards**, **Loot Crates**, the **Music Selector**, the **Prank Button** and **World Cleanup**, working like the Fabric mod. Money comes from the server economy through [Vault](https://www.spigotmc.org/resources/vault.34315/) (the same balance as `/bal`), so an economy plugin like EssentialsX is needed for Activity Rewards and song prices.
 
 Left out because Paper servers already have plugins for them: gamemode shortcuts and AFK detection (EssentialsX), Mob Money (Jobs), creeper anti-grief and Adventure Zones (WorldGuard).
@@ -75,6 +73,38 @@ The shop's Discord channel, for EconomyShopGUI. A board message a webhook keeps 
 Setup: make a webhook for the channel, run `/market webhook <url>` in the console (stored in `market-board-data.yml`), put the trade thread's ID in `market-board.yml`, and pin the board. EconomyShopGUI is read through its API by name, so it's optional at build and run time.
 
 The Spending today section always shows Blackjack, including zero hands after midnight. Completed or forfeited hands update the hand count, wagers and payouts on the next board refresh.
+
+## Permanent VIP automation
+
+**History:** ran live in 1.27.0 and 1.27.1 (2026-12-03), but was not merged, so releases from 1.28.0 to 1.40.1 left it out. Back since 1.41.0.
+
+Uses **DiscordSRV 1.30.5** and **LuckPerms 5.4** already on the server. No new bot, token or webhook. `vip-sync.yml` defaults to **audit**, with Crobus's guild, VIP, Server Booster and Twitch Subscriber role IDs. In live mode, qualifying once records a permanent entitlement, adds Discord VIP, and adds a permanent, global `vip` parent to the linked Minecraft UUID (Java or Bedrock, including offline players). It never replaces parents or sets a primary group.
+
+- Eligibility is saved even before linking; later subscription/boost expiry does not remove it. Staff-approved Discord VIP is itself an eligibility source: assign that role after verifying a donation. Additional verified-donor role IDs can instead be added to `qualifying-role-ids`; payment verification is not automated.
+- Existing **direct, positive, non-expiring, context-free, persistent** Minecraft `vip` parents are grandfathered when their linked Discord member is checked. Temporary, transient, contextual or merely inherited VIP permissions (including staff wildcards) are not treated as lifetime purchases. Existing unlinked Minecraft VIPs are untouched.
+- One entitlement binds to one Minecraft UUID; changing the account link holds delivery for staff review instead of granting another rank. Link rewards and DiscordSRV's Minecraft-authoritative faction mappings are untouched. Do **not** put VIP in those mappings or reverse their direction.
+- Delivery is event-driven on role additions, guild joins and account links, with full member reconciliation at startup and every five minutes. Errors are explicit in the server log and `/vipsync status`; another scan retries pending delivery. Offline periods cannot reveal expired historical Discord roles: manually verify those supporters and assign Discord VIP.
+- `vip-entitlements.properties` is private runtime data, not configuration. It records source, award time, bound UUID and delivery receipt. Back it up alongside LuckPerms and DiscordSRV's account links; never delete/reset it to fix an error. Invalid data fails closed. Binding is atomically saved before a rank is granted; failed receipt writes retry the same UUID. A delivered Minecraft rank deliberately removed by staff is not automatically re-granted. Discord VIP remains the permanent recognition role and is restored while eligibility exists.
+
+### Owner rollout
+
+**Reinstalling after 1.27.0:** the server's `vip-sync.yml` still says `mode: live`, so the plugin would start granting within seconds of startup. Set it to `mode: audit` **before** the restart to preview first. Keep the existing `vip-entitlements.properties`. Roles that were gained and lost while the automation was missing can't be detected, so check those supporters by hand.
+
+1. Back up LuckPerms, DiscordSRV links/config and any existing VIP ledger. Audit current VIPs and historical supporters whose qualifying Discord roles have expired.
+2. Upload the reviewed `build/libs/CobertoUtilities-1.41.0.jar` in place of the old CobertoUtilities jar and perform a **normal server restart**, not PlugMan or Bukkit `/reload`. No live server files are changed by the build.
+3. Keep `plugins/CobertoUtilities/vip-sync.yml` in `mode: audit`. The existing bot needs **Server Members Intent**, **Manage Roles**, and its top role above the unmanaged VIP role. Twitch manages its own Subscriber role. Check `/vipsync status`, then `/vipsync audit`; per-account proposals/conflicts appear in the console, with no role, rank or entitlement writes.
+4. Correct any eligibility/link problems. Verify a Java and a Bedrock link (including offline delivery), an unlinked supporter, existing VIPs and ordinary non-supporters. Keep the existing $1,000 linking reward unchanged.
+5. Change only `mode: live`, run `/vipsync reload`, then `/vipsync scan`. Check `/vipsync inspect <discord-id>`, Discord VIP and `lp user <minecraft-uuid> parent info`. Check expiry/unlink does not revoke VIP and a different linked UUID is refused. No second restart is required for mode/config changes.
+6. Announce only after those checks. To pause, return to audit and reload; already granted VIP is retained. Rolling back the jar also leaves permanent grants intact; restore/back up the ledger with the matching rank/link state rather than deleting it.
+
+Staff (`cobertoutilities.admin`):
+- `/vipsync status` shows mode, saved count and the latest error/readiness state.
+- `/vipsync audit` always previews a full scan, even in live mode; `/vipsync scan` uses the configured mode.
+- `/vipsync inspect <discord-id>` shows the saved award; `/vipsync reload` validates configuration and ledger again.
+- **Account transfer:** inspect the award and verify account ownership; link the intended new Minecraft account. Review the old account's rank and, only if appropriate, explicitly run `lp user <old-uuid> parent remove vip`. Then `/vipsync transfer <discord-id> <new-uuid>` (live mode only). It refuses a mismatched link, an old direct permanent VIP parent still present, or a UUID bound to another entitlement. It never removes ranks itself. The transfer is logged with the staff name and both UUIDs; do not casually transfer VIPs while the old account retains other independent VIP eligibility.
+
+Local regression tests (no Discord credentials, live role changes or server launch):
+`.\gradlew.bat test --tests "com.thecoberto.utilities.vip.*" jar --console=plain`
 
 ## Chat Toggle
 `/chattoggle` (aliases `/deafen`, `/togglechat`; `on`/`off` to set it) hides other players' chat messages from you. It takes you out of the chat event's viewers at HIGHEST priority, so only player chat is hidden: your own messages, `/msg`, broadcasts, staff and event messages aren't chat events and still show. Saved on the player (PersistentDataContainer, `cobertoutilities:chat_hidden`), so it lasts across logins, with a reminder on join.

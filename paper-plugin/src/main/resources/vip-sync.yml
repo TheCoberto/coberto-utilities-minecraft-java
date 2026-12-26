@@ -1,0 +1,10 @@
+# Audit logs proposals but never changes roles, ranks or entitlement records.
+# Review /vipsync scan before changing mode to live and running /vipsync reload.
+mode: audit
+guild-id: '1414984724996296716'
+vip-role-id: '1427683550857269268'
+qualifying-role-ids:
+  - '1466034856596082913' # Server Booster
+  - '1462393654105608232' # Twitch Subscriber
+# Staff may assign Discord VIP directly after verifying a donation.
+# Do not add VIP to DiscordSRV's Minecraft-authoritative faction mappings.
