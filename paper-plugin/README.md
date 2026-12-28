@@ -109,8 +109,11 @@ Local regression tests (no Discord credentials, live role changes or server laun
 ## Chat Toggle
 `/chattoggle` (aliases `/deafen`, `/togglechat`; `on`/`off` to set it) hides other players' chat messages from you. It takes you out of the chat event's viewers at HIGHEST priority, so only player chat is hidden: your own messages, `/msg`, broadcasts, staff and event messages aren't chat events and still show. Saved on the player (PersistentDataContainer, `cobertoutilities:chat_hidden`), so it lasts across logins, with a reminder on join.
 
+## Live Notice
+Tells everyone online when the Twitch channel in `live-notice.yml` goes live (with a chime), then again every `every-minutes` (10) until the stream ends. It asks decapi.me once a minute, which needs no Twitch key. A failed check says nothing, a dropped connection of under about 5 minutes doesn't count as a new stream, and after a server restart mid-stream players get the reminder, not "just went live". `/livenotice` shows the status, `test` shows both messages only to you, `on`/`off` and `reload` do what they say. When it speaks is decided in `LiveTracker` (tested).
+
 ## Permissions
-`cobertoutilities.admin` (op by default) for `/utilitiesgive`, `/activity*`, `/crates`, `/music`, `/musicskip`, `/cleanup`, `/kingdomboard`, `/market` and changing any Prank Button. `cobertoutilities.classes.admin` (op by default) for `/class` and `/setclass`. `cobertoutilities.clanrestore` (everyone by default) for `/clanrestore`. `cobertoutilities.chattoggle` (everyone by default) for `/chattoggle`.
+`cobertoutilities.admin` (op by default) for `/utilitiesgive`, `/activity*`, `/crates`, `/music`, `/musicskip`, `/cleanup`, `/kingdomboard`, `/market`, `/livenotice` and changing any Prank Button. `cobertoutilities.classes.admin` (op by default) for `/class` and `/setclass`. `cobertoutilities.clanrestore` (everyone by default) for `/clanrestore`. `cobertoutilities.chattoggle` (everyone by default) for `/chattoggle`.
 
 If another plugin uses the same command name, use the `cobertoutilities:` prefix, like `/cobertoutilities:crates`.
 

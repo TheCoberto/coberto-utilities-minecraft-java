@@ -108,6 +108,10 @@ commands:
     description: Snowfall - snow in the temperate biomes of the main world (needs a restart), no ice; off starts the Thaw
     usage: /snowfall [status|on|off|thaw [on|off]]
     permission: cobertoutilities.snowfall
+  livenotice:
+    description: Live Notice - tells players when the Twitch channel is live, then again every 10 minutes
+    usage: /livenotice [status|on|off|test|reload]
+    permission: cobertoutilities.admin
   chattoggle:
     description: Turn other players' chat off or on for yourself (private messages and announcements still show)
     usage: /chattoggle [on|off]
