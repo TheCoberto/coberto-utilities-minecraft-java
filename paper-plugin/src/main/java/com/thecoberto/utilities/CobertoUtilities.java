@@ -57,6 +57,7 @@ public final class CobertoUtilities extends JavaPlugin implements TabExecutor {
 		new MenuSortGuard(this);
 		new Lumberjack(this);
 		new Snowfall(this); // /snowfall on|off: winter in the temperate biomes (datapack + restart), no ice, then a Thaw
+		new LiveNotice(this); // "Crobus is live" in chat when the Twitch stream starts, then every 10 minutes
 		new ChatToggle(this); // /chattoggle (/deafen): hide other players' chat from yourself
 		new BedrockMenu(this); // the compass menu: a form on Bedrock (needs Floodgate), a chest menu on Java
 		if (getServer().getPluginManager().isPluginEnabled("Essentials")) new NameHome(this); // /namehome: Set Home Here, with a typed name
