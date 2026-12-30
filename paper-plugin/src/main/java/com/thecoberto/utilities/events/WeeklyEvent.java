@@ -60,6 +60,8 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	public static final String ADMIN = SpecialBlocks.ADMIN;
 	private static final List<String> SYSTEMS = List.of("war", "crates", "tournament", "race");
 
+	private static WeeklyEvent instance;
+
 	private final JavaPlugin plugin;
 	private final File settingsFile, dataFile, recordsFile;
 	private final WarStats records = new WarStats();
@@ -74,6 +76,7 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 	private String lastBoardJson;
 
 	public WeeklyEvent(JavaPlugin plugin, SpecialBlocks blocks) {
+		instance = this;
 		this.plugin = plugin;
 		settingsFile = new File(plugin.getDataFolder(), "weekly-event.yml");
 		dataFile = new File(plugin.getDataFolder(), "weekly-event-data.yml");
@@ -468,6 +471,11 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 			if (Money.get(recipient) > before + 0.005) war.resync(recipient);
 			else war.clearBalanceExclusion(recipient);
 		});
+	}
+
+	/** Money another feature just gave a player that isn't earned, so the Faction War doesn't count it. */
+	public static void unearned(Player player, double amount) {
+		if (instance != null) instance.war.gamblingPayout(player, amount);
 	}
 
 	/** Casino winnings (and returned bets) aren't money earned for the Faction War. */

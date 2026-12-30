@@ -2,7 +2,7 @@ name: CobertoUtilities
 version: '${version}'
 main: com.thecoberto.utilities.CobertoUtilities
 api-version: '1.21'
-softdepend: [GriefPrevention, WorldGuard, Vault, Essentials, floodgate, Geyser-Spigot, LuckPerms, DiscordSRV, SimpleClans, EconomyShopGUI, EconomyShopGUI-Premium, Beverages, SlotMachine, Jobs]
+softdepend: [GriefPrevention, WorldGuard, Vault, Essentials, floodgate, Geyser-Spigot, LuckPerms, DiscordSRV, SimpleClans, EconomyShopGUI, EconomyShopGUI-Premium, Beverages, SlotMachine, Jobs, WhispersOfTheVoid]
 description: Coberto's Utilities for Paper servers. Classes, Activity Rewards, Loot Crates, the Music Selector, the Odd Button, World Cleanup, /unload, Lumberjack, the Bedrock Menu, the Black Market, the Face Moon, the Clan Archive (/clanrestore), and the Kingdom, Market and Leaderboard boards (Discord).
 author: TheCoberto
 commands:
@@ -131,7 +131,7 @@ commands:
     aliases: [bm]
   facemoon:
     description: Face Moon settings (some nights the moon is TheCoberto's face)
-    usage: /facemoon [status|on|off|now|stop|tonight|skip|mode|chance|gap|every|phases|announce|pack|reload]
+    usage: /facemoon [status|on|off|now|stop|tonight|skip|mood|moods|mode|chance|gap|every|phases|announce|pack|reload]
     permission: cobertoutilities.admin
 permissions:
   cobertoutilities.snowfall:

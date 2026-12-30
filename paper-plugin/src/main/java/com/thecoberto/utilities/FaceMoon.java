@@ -26,6 +26,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * chosen moon phases), sends Java players a small resource pack that swaps the
  * moon texture, and takes it away at sunrise. Bedrock players (Geyser) can't be
  * sent packs while playing, so they see the normal moon.
+ * While it's up, one of the {@link MoonMoods} is on.
  * Settings live in face-moon.yml and are changed with /facemoon.
  */
 public final class FaceMoon implements Listener, TabExecutor {
@@ -37,6 +38,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 
 	private final JavaPlugin plugin;
 	private final Store store;
+	private final MoonMoods moods;
 	private boolean wasNight;
 	private volatile boolean active; // read by Geyser's threads
 	private FaceMoonBedrock bedrock; // null without Geyser
@@ -54,6 +56,8 @@ public final class FaceMoon implements Listener, TabExecutor {
 			"mode: random (chance each night, with at least min_gap plain nights between),",
 			"      every (every N nights), or phases (on these moon phases: " + String.join(", ", PHASES) + ").",
 			"announce: chat message at dusk on a face night (& colors). Empty for none.",
+			"moods: one is rolled each face night. weight is how likely it is against the others (0 = never),",
+			"message is said in chat when it starts, can_sleep is if players can sleep that night. /facemoon moods on|off turns them all on or off.",
 			"prompt: text on the pack prompt for players who haven't allowed server packs."));
 		y.addDefault("enabled", true);
 		y.addDefault("world", "world");
@@ -70,6 +74,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 		y.addDefault("bedrock_rejoin_hint", "&8&o(Bedrock: rejoin to see the moon tonight.)");
 		y.addDefault("watch_log", "bluemap/logs/webserver.log");
 		y.addDefault("watch_announce", "&8&oYou feel like you're being watched from above...");
+		moods = new MoonMoods(plugin, store, this::world);
 		y.options().copyDefaults(true);
 		store.save();
 		active = y.getBoolean("state.active");
@@ -91,6 +96,9 @@ public final class FaceMoon implements Listener, TabExecutor {
 		World w = world();
 		wasNight = w != null && isNight(w);
 		if (active() && !wasNight) setActive(false); // restarted after the night ended
+		// Restarted during a face night: its mood carries on, once every plugin is up.
+		Bukkit.getScheduler().runTask(plugin, () -> { if (active()) moods.rise(night(world())); });
+		Bukkit.getScheduler().runTaskTimer(plugin, moods::tick, 100L, 100L);
 		Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 100L, 100L);
 		if (y.getString("watch_key", "").isBlank()) {
 			y.set("watch_key", UUID.randomUUID().toString().replace("-", "").substring(0, 16));
@@ -138,6 +146,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 			setActive(true);
 			String msg = store.yaml.getString("watch_announce", "");
 			if (!msg.isBlank()) Bukkit.broadcast(Msg.legacy(msg));
+			moods.rise(night(w));
 		} else if (!watching && byWatcher && active()) {
 			byWatcher = false;
 			setActive(false);
@@ -200,10 +209,12 @@ public final class FaceMoon implements Listener, TabExecutor {
 		String hint = store.yaml.getString("bedrock_rejoin_hint", "");
 		if (bedrock != null && !hint.isBlank()) for (Player p : Bukkit.getOnlinePlayers())
 			if (bedrock.isBedrock(p.getUniqueId())) p.sendMessage(Msg.legacy(hint));
+		moods.rise(night(w));
 	}
 
 	private void setActive(boolean on) {
 		active = on;
+		if (!on) moods.fall();
 		store.yaml.set("state.active", on);
 		store.save();
 		for (Player p : Bukkit.getOnlinePlayers()) {
@@ -242,6 +253,8 @@ public final class FaceMoon implements Listener, TabExecutor {
 				sender.sendMessage(Component.text("Mode: " + describe(), NamedTextColor.YELLOW));
 				sender.sendMessage(Component.text("Tonight's moon: " + phaseName(w).replace('_', ' ')
 					+ (active() ? " - the face is up now" : ""), NamedTextColor.YELLOW));
+				sender.sendMessage(Component.text("Mood: " + (moods.current() != null ? moods.current().id() : "none right now")
+					+ (y.getBoolean("moods.enabled") ? "" : " (moods are off)"), NamedTextColor.YELLOW));
 				String next = y.getString("state.next");
 				if (next != null) sender.sendMessage(Component.text("Next night is set to: " + (next.equals("face") ? "face" : "plain"), NamedTextColor.YELLOW));
 				sender.sendMessage(Component.text("Pack: " + y.getString("pack_url") + (y.getString("pack_sha1", "").isBlank() ? " (no sha1 set)" : ""), NamedTextColor.GRAY));
@@ -255,6 +268,14 @@ public final class FaceMoon implements Listener, TabExecutor {
 				+ ") and the face moon comes out at night while you have it open. The browser remembers it, so you only need the link once. Keep it private.");
 			case "tonight" -> { y.set("state.next", "face"); store.save(); ok(sender, "The next night will be a face night."); }
 			case "skip" -> { y.set("state.next", "plain"); store.save(); ok(sender, "The next night will have a normal moon."); }
+			case "mood" -> mood(sender, args);
+			case "moods" -> {
+				Boolean on = args.length < 2 ? null : Msg.parseBool(args[1]);
+				if (on == null) { Msg.error(sender, "/facemoon moods on|off"); return true; }
+				y.set("moods.enabled", on); store.save();
+				if (!on) moods.fall(); else if (active()) moods.rise(night(world()));
+				ok(sender, "Moon moods are " + (on ? "on." : "off."));
+			}
 			case "mode" -> {
 				if (args.length < 2 || !MODES.contains(args[1].toLowerCase(Locale.ROOT))) { Msg.error(sender, "Mode: random, every or phases."); return true; }
 				y.set("mode", args[1].toLowerCase(Locale.ROOT)); store.save(); ok(sender, "Mode: " + describe());
@@ -297,6 +318,22 @@ public final class FaceMoon implements Listener, TabExecutor {
 		return true;
 	}
 
+	/** /facemoon mood <name|none>: that mood right now, bringing the face out if it isn't up. */
+	private void mood(CommandSender sender, String[] args) {
+		String choices = String.join(", ", MoonMoods.ids()) + " or none";
+		if (args.length < 2) { ok(sender, "Moods: " + choices + ". /facemoon mood <name> starts one now."); return; }
+		boolean none = args[1].equalsIgnoreCase("none");
+		MoonMoods.Mood mood = MoonMoods.Mood.of(args[1]);
+		if (mood == null && !none) { Msg.error(sender, "Moods: " + choices); return; }
+		if (none && !active()) { Msg.error(sender, "The face isn't up."); return; }
+		String problem = none ? null : moods.whyNot(mood);
+		if (problem != null) { Msg.error(sender, "Can't start " + mood.id() + ": " + problem + "."); return; }
+		World w = world();
+		moods.start(mood, night(w)); // first, so bringing the face out doesn't roll another
+		if (!active()) start(w);
+		ok(sender, none ? "The moon has no mood for the rest of tonight." : "The moon's mood is " + mood.id() + " until sunrise.");
+	}
+
 	private String describe() {
 		var y = store.yaml;
 		return switch (y.getString("mode", "random").toLowerCase(Locale.ROOT)) {
@@ -313,9 +350,15 @@ public final class FaceMoon implements Listener, TabExecutor {
 
 	@Override
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-		if (args.length == 1) return Msg.matching(List.of("status", "watchlink", "on", "off", "now", "stop", "tonight", "skip", "mode",
+		if (args.length == 1) return Msg.matching(List.of("status", "watchlink", "on", "off", "now", "stop", "tonight", "skip", "mood", "moods", "mode",
 			"chance", "gap", "every", "phases", "announce", "pack", "reload"), args[0]);
 		if (args.length == 2 && args[0].equalsIgnoreCase("mode")) return Msg.matching(MODES, args[1]);
+		if (args.length == 2 && args[0].equalsIgnoreCase("moods")) return Msg.matching(List.of("on", "off"), args[1]);
+		if (args.length == 2 && args[0].equalsIgnoreCase("mood")) {
+			List<String> ids = new ArrayList<>(MoonMoods.ids());
+			ids.add("none");
+			return Msg.matching(ids, args[1]);
+		}
 		if (args.length >= 2 && args[0].equalsIgnoreCase("phases")) return Msg.matching(PHASES, args[args.length - 1]);
 		return List.of();
 	}

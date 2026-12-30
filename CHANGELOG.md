@@ -2,6 +2,11 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.43.0
+- **Face Moon moods (new).** Each face night the moon is in one of eight moods until sunrise. Good: Luck and better drops, double XP, or monsters that drop money. Bad: many more witches, far more Eyes and Herobrine, better odds of a Mutant Creeper or Skeleton King, or a fright. Odd: the Moon Tax takes $5 from everyone and gives it all to one player.
+- You can't sleep through a bad one, safe zones and minigames are left alone, and moon money doesn't count for the Faction War.
+- Staff: `/facemoon mood <name|none>` starts one now, `/facemoon moods on|off`. Odds, messages and amounts are in face-moon.yml. The Eyes and Mutant moods need Whispers of the Void 1.2.0.
+
 ## Paper 1.42.0
 - **Live Notice (new).** When the Twitch channel goes live, everyone online gets a chat message with the address and a chime, then a quieter reminder every 10 minutes until the stream ends. Staff: `/livenotice [status|on|off|test|reload]` (`cobertoutilities.admin`); the channel, wording, sound and minutes are in live-notice.yml. It checks once a minute through decapi.me, so no Twitch key is needed.
 
