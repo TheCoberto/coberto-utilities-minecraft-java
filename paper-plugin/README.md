@@ -65,6 +65,21 @@ Staff (`cobertoutilities.admin`): `/clanrestore list`, `/clanrestore <tag> <play
 ## Face Moon
 On random nights the moon becomes TheCoberto's face. At dusk the plugin decides if it's a face night and sends Java players `FaceMoonPack.zip` (from the server-resource-pack releases), then removes it at sunrise. Bedrock players get `FaceMoonPack.mcpack` from the plugin folder through Geyser when they join during a face night (Geyser only sends packs at join); ones already online get a rejoin hint.
 
+Each face night also has one **mood**, rolled at dusk (40% good, 30% bad, 30% odd; never the same one twice in a row) and over at sunrise:
+
+| Mood | What it does |
+| --- | --- |
+| `lucky` | Luck for 20 minutes, and a 25% chance of one more drop from monsters |
+| `big_brain` | Double XP from mobs and mining |
+| `payday` | Monsters drop $2-6, up to $150 a player each night |
+| `witching_hour` | A quarter of the zombies, skeletons, creepers and spiders that spawn are witches, with better drops |
+| `all_eyes` | Far more Eyes in the Dark, and more Herobrine |
+| `mutant` | Mutant Creepers and Skeleton Kings are 40x as likely, up to 2 extra a night. These creepers don't break blocks |
+| `fright` | Once, at a random moment, each player hears a cave noise and gets a few seconds of darkness and nausea. Not announced |
+| `tax` | Takes $5 from everyone online and gives it all to one of them |
+
+Moods only reach survival players in the moon's world. Witches, bosses, eyes and frights stay out of safe zones (WorldGuard regions that deny mob spawning), and players can't sleep through those nights (beds, `/sleep` and `/sm sleep`; `can_sleep` in the settings). Sleeping through a good night ends its mood, except Luck, which lasts its 20 minutes. Mobs from spawners give no bonuses, and moon money doesn't count for the Faction War. `all_eyes` and `mutant` need Whispers of the Void 1.2.0. Weights, messages and amounts are under `moods` in `face-moon.yml`. Staff: `/facemoon mood <name|none>` starts one now, bringing the face out if needed; `/facemoon moods on|off`.
+
 Staff (`cobertoutilities.admin`): `/facemoon` shows the settings. `mode random|every|phases`, `chance <percent>`, `gap <nights>`, `every <nights>`, `phases <names...>`, `now`, `stop`, `tonight`, `skip`, `announce <message|none>`, `pack <url> <sha1>`, `on`, `off`, `reload`. Settings are in `face-moon.yml`.
 
 ## Market Board (Discord)
