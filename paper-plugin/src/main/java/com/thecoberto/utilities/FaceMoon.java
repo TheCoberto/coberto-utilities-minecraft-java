@@ -78,6 +78,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 		y.options().copyDefaults(true);
 		store.save();
 		active = y.getBoolean("state.active");
+		byWatcher = active && y.getBoolean("state.by_watcher");
 
 		if (Bukkit.getPluginManager().getPlugin("Geyser-Spigot") != null) {
 			try {
@@ -97,7 +98,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 		wasNight = w != null && isNight(w);
 		if (active() && !wasNight) setActive(false); // restarted after the night ended
 		// Restarted during a face night: its mood carries on, once every plugin is up.
-		Bukkit.getScheduler().runTask(plugin, () -> { if (active()) moods.rise(night(world())); });
+		Bukkit.getScheduler().runTask(plugin, () -> { if (active() && !byWatcher) moods.rise(night(world())); });
 		Bukkit.getScheduler().runTaskTimer(plugin, moods::tick, 100L, 100L);
 		Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 100L, 100L);
 		if (y.getString("watch_key", "").isBlank()) {
@@ -113,11 +114,12 @@ public final class FaceMoon implements Listener, TabExecutor {
 	// sky-face.js fetches addons/sky-face/watch.txt?k=<key> every 20 seconds. BlueMap's webserver
 	// log records each request, so reading new lines of that log tells us they're watching. At
 	// night the face moon comes out for everyone, and goes away a minute after the map closes.
+	// It's only the face: moods are for real face nights and /facemoon mood.
 
 	private static final long WATCH_TIMEOUT_MS = 60_000;
 	private volatile long lastWatchPing;
 	private long logPos = -1;
-	private boolean byWatcher; // the face is up because of the watcher, not a face night
+	private boolean byWatcher; // the face is up because of the watcher, not a face night (saved, for restarts)
 
 	private void readWatchLog() {
 		String key = store.yaml.getString("watch_key", "");
@@ -146,9 +148,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 			setActive(true);
 			String msg = store.yaml.getString("watch_announce", "");
 			if (!msg.isBlank()) Bukkit.broadcast(Msg.legacy(msg));
-			moods.rise(night(w));
 		} else if (!watching && byWatcher && active()) {
-			byWatcher = false;
 			setActive(false);
 		}
 	}
@@ -202,6 +202,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 	}
 
 	private void start(World w) {
+		byWatcher = false; // a real face night now, even if the watcher brought the face out first
 		store.yaml.set("state.last_night", night(w));
 		setActive(true);
 		String msg = store.yaml.getString("announce", "");
@@ -214,8 +215,12 @@ public final class FaceMoon implements Listener, TabExecutor {
 
 	private void setActive(boolean on) {
 		active = on;
-		if (!on) moods.fall();
+		if (!on) {
+			moods.fall();
+			byWatcher = false;
+		}
 		store.yaml.set("state.active", on);
+		store.yaml.set("state.by_watcher", byWatcher ? true : null);
 		store.save();
 		for (Player p : Bukkit.getOnlinePlayers()) {
 			if (on) send(p);
@@ -252,7 +257,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 					.append(Component.text(y.getBoolean("enabled") ? " (on)" : " (off)", NamedTextColor.GRAY)));
 				sender.sendMessage(Component.text("Mode: " + describe(), NamedTextColor.YELLOW));
 				sender.sendMessage(Component.text("Tonight's moon: " + phaseName(w).replace('_', ' ')
-					+ (active() ? " - the face is up now" : ""), NamedTextColor.YELLOW));
+					+ (active() ? " - the face is up now" + (byWatcher ? " (watch link, no mood)" : "") : ""), NamedTextColor.YELLOW));
 				sender.sendMessage(Component.text("Mood: " + (moods.current() != null ? moods.current().id() : "none right now")
 					+ (y.getBoolean("moods.enabled") ? "" : " (moods are off)"), NamedTextColor.YELLOW));
 				String next = y.getString("state.next");
@@ -262,7 +267,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 			}
 			case "on", "off" -> { y.set("enabled", sub.equals("on")); store.save(); ok(sender, "Face Moon is " + sub + "."); }
 			case "now" -> { start(world()); ok(sender, "The face is up for everyone until the next sunrise."); }
-			case "stop" -> { lastWatchPing = 0; byWatcher = false; setActive(false); ok(sender, "The moon is back to normal."); }
+			case "stop" -> { lastWatchPing = 0; setActive(false); ok(sender, "The moon is back to normal."); }
 			case "watchlink" -> ok(sender, "Open BlueMap with ?watch=" + y.getString("watch_key", "")
 				+ " (like http://crobus.minecraft.best:8100/?watch=" + y.getString("watch_key", "")
 				+ ") and the face moon comes out at night while you have it open. The browser remembers it, so you only need the link once. Keep it private.");
@@ -273,7 +278,7 @@ public final class FaceMoon implements Listener, TabExecutor {
 				Boolean on = args.length < 2 ? null : Msg.parseBool(args[1]);
 				if (on == null) { Msg.error(sender, "/facemoon moods on|off"); return true; }
 				y.set("moods.enabled", on); store.save();
-				if (!on) moods.fall(); else if (active()) moods.rise(night(world()));
+				if (!on) moods.fall(); else if (active() && !byWatcher) moods.rise(night(world()));
 				ok(sender, "Moon moods are " + (on ? "on." : "off."));
 			}
 			case "mode" -> {
@@ -331,6 +336,11 @@ public final class FaceMoon implements Listener, TabExecutor {
 		World w = world();
 		moods.start(mood, night(w)); // first, so bringing the face out doesn't roll another
 		if (!active()) start(w);
+		else if (!none && byWatcher) { // a chosen mood lasts until sunrise, not until the map closes
+			byWatcher = false;
+			store.yaml.set("state.by_watcher", null);
+			store.save();
+		}
 		ok(sender, none ? "The moon has no mood for the rest of tonight." : "The moon's mood is " + mood.id() + " until sunrise.");
 	}
 
