@@ -2,6 +2,9 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.43.4
+- **Leaderboard: bigger headings.** Richest, Player Kills, Best KDR and the other categories have large headings, one below the other on every device.
+
 ## Paper 1.43.3
 - **Event History board: the current Faction War fits a phone.** Shorter title, each faction's score on its own short line, and the Control Points marked with the color of whoever holds them. `/event` in chat is unchanged.
 - **Leaderboard: more space.** A blank line between players and jobs, and a gap after each section.
