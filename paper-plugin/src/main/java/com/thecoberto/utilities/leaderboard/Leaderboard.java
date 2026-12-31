@@ -362,7 +362,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 		List<Map<String, Object>> fields = fields(cats, tops);
 		Map<String, Object> e = new LinkedHashMap<>();
 		e.put("title", cut(settings.getString("title", "🏆 Kingdom Leaderboard"), 256));
-		e.put("description", cut(d.toString(), 4000));
+		e.put("description", cut(d.toString(), 4000) + "\n\u200b");
 		e.put("color", settings.getInt("color", 0xE67E22));
 		e.put("fields", fields);
 		e.put("footer", Map.of("text", "Updates every few minutes · Last change"));
@@ -381,13 +381,13 @@ public final class Leaderboard implements TabExecutor, Listener {
 			if (list.isEmpty()) continue;
 			if (c.key().startsWith("job-")) {
 				jobs.append(c.title().replace("🛠️ ", "")).append(" · **").append(escape(list.get(0).name())).append("** · ")
-						.append(c.shown().apply(list.get(0))).append('\n');
+						.append(c.shown().apply(list.get(0))).append("\n\n");
 				continue;
 			}
 			StringBuilder v = new StringBuilder();
 			for (int i = 0; i < list.size(); i++) {
 				Row r = list.get(i);
-				v.append(MEDALS[i]).append(" **").append(escape(r.name())).append("** · ").append(c.shown().apply(r)).append('\n');
+				v.append(MEDALS[i]).append(" **").append(escape(r.name())).append("** · ").append(c.shown().apply(r)).append("\n\n");
 			}
 			fields.add(field(c.title(), v.toString(), true));
 		}
@@ -395,10 +395,11 @@ public final class Leaderboard implements TabExecutor, Listener {
 		return fields;
 	}
 
+	/** The zero-width space keeps an empty line under the field, which Discord would trim otherwise. */
 	private static Map<String, Object> field(String name, String value, boolean inline) {
 		Map<String, Object> f = new LinkedHashMap<>();
 		f.put("name", cut(name, 256));
-		f.put("value", cut(value.strip(), 1024));
+		f.put("value", cut(value.strip(), 1022) + "\n\u200b");
 		f.put("inline", inline);
 		return f;
 	}

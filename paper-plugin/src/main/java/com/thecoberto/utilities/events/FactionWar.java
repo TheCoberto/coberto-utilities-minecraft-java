@@ -674,6 +674,34 @@ final class FactionWar {
 		return lines;
 	}
 
+	/** Title and text for the Discord board, or null when there's no war to show. Chat uses {@link #status}. */
+	String[] board() {
+		if (!enabled()) return null;
+		if (phase == Phase.BATTLE) {
+			Map<String, String> held = new java.util.LinkedHashMap<>();
+			for (ControlPoint cp : points) held.put(cp.label(), cp.owner());
+			return new String[] {"⚔️ Faction War: battle on",
+					battleText(Weekly.when(battleEnd, host.zone()), factionTotals(), held, factionName)};
+		}
+		if (phase == Phase.PREP) {
+			return new String[] {"⚔️ Faction War: prep",
+					"-# Battle starts " + Weekly.when(battleStart, host.zone()) + "\n-# Switch factions before then"};
+		}
+		return null;
+	}
+
+	/** The battle in short lines that fit a phone. points: label -> owner ("" is neutral). */
+	static String battleText(String ends, Map<String, double[]> totals, Map<String, String> points, Function<String, String> factionName) {
+		StringBuilder out = new StringBuilder("-# Until " + ends + "\n-# Faction switching is locked");
+		totals.forEach((f, t) -> out.append("\n\n**").append(factionName.apply(f)).append("**\n⚔️ ").append(Math.round(t[0]))
+				.append(" · 💰 ").append(Money.format(t[1])).append(" · 🚩 ").append(minutes(t[2])).append(" · 🛠️ ").append(Math.round(t[3])));
+		if (totals.isEmpty()) out.append("\n\n*No faction has scored yet.*");
+		else out.append("\n-# ⚔️ kills · 💰 earned · 🚩 point time · 🛠️ service");
+		if (!points.isEmpty()) out.append("\n\n**Control Points** (color: who holds it)");
+		points.forEach((label, owner) -> out.append('\n').append(owner.isEmpty() ? "⚪" : factionName.apply(owner).split(" ", 2)[0]).append(' ').append(label));
+		return out.toString();
+	}
+
 	// ---------- saving ----------
 
 	void save(ConfigurationSection to) {

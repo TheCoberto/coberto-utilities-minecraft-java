@@ -24,8 +24,8 @@ class LeaderboardFieldsTest {
 				"job-miner", List.of(a, b), "job-digger", List.of(b), "job-brewer", List.of()));
 
 		assertEquals(2, fields.size());
-		assertEquals("🥇 **A\\_b** · $1\n🥈 **B** · $1", fields.get(0).get("value"));
+		assertEquals("🥇 **A\\_b** · $1\n\n🥈 **B** · $1\n\u200b", fields.get(0).get("value"));
 		assertEquals("🛠️ Best in each job", fields.get(1).get("name"));
-		assertEquals("Miner · **A\\_b** · Level 5\nDigger · **B** · Level 2", fields.get(1).get("value"));
+		assertEquals("Miner · **A\\_b** · Level 5\n\nDigger · **B** · Level 2\n\u200b", fields.get(1).get("value"));
 	}
 }

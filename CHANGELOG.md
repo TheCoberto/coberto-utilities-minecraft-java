@@ -2,6 +2,11 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.43.3
+- **Event History board: the current Faction War fits a phone.** Shorter title, each faction's score on its own short line, and the Control Points marked with the color of whoever holds them. `/event` in chat is unchanged.
+- **Leaderboard: more space.** A blank line between players and jobs, and a gap after each section.
+- **Kingdom Board: more space.** Faction and clan members are listed one per line with the count on top, clan details are on separate lines, and there is a gap after each section. On a computer the factions sit side by side.
+
 ## Paper 1.43.2
 - **Event History board: easier to read on a phone.** Each event has its result on its own line and a gap before the next one; events nobody scored in are one small line. A player who took several stars is named once (×2). It shows the last 6 events.
 - Faction War records: one item per line, with the top 3 for wars won and only the leader of each category.

@@ -218,6 +218,9 @@ public final class KingdomBoard implements TabExecutor {
 
 	// ---------------------------------------------------------------- embeds
 
+	/** An empty line under a section. Discord trims a plain one, so it ends in a zero-width space. */
+	private static final String GAP = "\n\u200b";
+
 	private Map<String, Object> message(Map<String, Object> embed) {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("username", settings.getString("webhook-name", "Kingdom Crobus"));
@@ -232,14 +235,13 @@ public final class KingdomBoard implements TabExecutor {
 		int total = 0;
 		for (Snapshot.Faction f : s.factions()) {
 			total += f.members().size();
-			String title = f.emoji() + " " + f.name() + " — " + Msg.plural(f.members().size(), "member")
-					+ (f.online() > 0 ? " · " + f.online() + " online" : "");
-			fields.add(field(title, f.members().isEmpty() ? "*No members yet*" : nameList(f.members(), f.online()), false));
+			// Side by side on a computer, one below the other on a phone.
+			fields.add(field(f.emoji() + " " + f.name(), f.members().isEmpty() ? "*No members yet*" : nameList(f.members(), f.online()), true));
 		}
 		Snapshot.Faction leader = s.factions().stream().max(Comparator.comparingInt(f -> f.members().size())).orElse(null);
 		String description = total == 0 ? "No one has picked a faction yet."
 				: Msg.plural(total, "player") + " sworn to a faction."
-				+ (leader != null && isSoleLeader(s, leader) ? " **" + leader.name() + "** leads in numbers." : "")
+				+ (leader != null && isSoleLeader(s, leader) ? "\n**" + leader.name() + "** leads in numbers." : "")
 				+ "\nOnline players are in **bold**.";
 		return embed(settings.getString("factions-title", "⚔️ Factions of Kingdom Crobus"), description,
 				settings.getInt("factions-color", 0xF5A623), fields, null);
@@ -266,16 +268,7 @@ public final class KingdomBoard implements TabExecutor {
 		for (Snapshot.Clan c : clans) {
 			if (shown >= max) break;
 			String title = "[" + c.tag() + "] " + c.name() + " — " + Msg.plural(c.members().size(), "member");
-			StringBuilder v = new StringBuilder();
-			v.append("👑 ").append(c.leaders().isEmpty() ? "No leader" : String.join(", ", c.leaders())).append('\n');
-			v.append("⚔️ ").append(c.kills()).append(" kills · ").append(c.deaths()).append(" deaths · KDR ").append(KDR.format(c.kdr()));
-			v.append(" · 💰 $").append(MONEY.format(c.balance())).append('\n');
-			if (!c.allies().isEmpty()) v.append("🤝 Allies: ").append(tagList(c.allies(), s)).append('\n');
-			if (!c.rivals().isEmpty()) v.append("⚡ Rivals: ").append(tagList(c.rivals(), s)).append('\n');
-			List<String> others = c.members().stream().filter(m -> !c.leaders().contains(m)).toList();
-			if (!others.isEmpty()) v.append("👥 ").append(String.join(", ", others)).append('\n');
-			if (c.founded() > 0) v.append("📅 Founded ").append(founded.format(new Date(c.founded())));
-			Map<String, Object> field = field(title, v.toString().strip(), false);
+			Map<String, Object> field = field(title, clanText(c, s, c.founded() > 0 ? founded.format(new Date(c.founded())) : null), false);
 			int size = title.length() + ((String) field.get("value")).length();
 			if (length + size > EMBED_LIMIT) break;
 			length += size;
@@ -289,6 +282,20 @@ public final class KingdomBoard implements TabExecutor {
 				settings.getInt("clans-color", 0x5865F2), fields, null);
 	}
 
+	/** A clan in short lines, a blank line between its parts. founded: the date, or null when unknown. */
+	static String clanText(Snapshot.Clan c, Snapshot s, String founded) {
+		List<String> parts = new ArrayList<>();
+		parts.add("👑 " + (c.leaders().isEmpty() ? "No leader" : escape(String.join(", ", c.leaders()))));
+		parts.add("⚔️ " + c.kills() + " kills · " + c.deaths() + " deaths · KDR " + KDR.format(c.kdr()) + "\n💰 $" + MONEY.format(c.balance()));
+		if (!c.allies().isEmpty()) parts.add("🤝 Allies: " + tagList(c.allies(), s));
+		if (!c.rivals().isEmpty()) parts.add("⚡ Rivals: " + tagList(c.rivals(), s));
+		if (founded != null) parts.add("📅 Founded " + founded);
+		// Last, so a very long list is what gets cut
+		List<String> others = c.members().stream().filter(m -> !c.leaders().contains(m)).toList();
+		if (!others.isEmpty()) parts.add("👥 **Members**\n" + escape(String.join("\n", others)));
+		return String.join("\n\n", parts);
+	}
+
 	private static String tagList(List<String> tags, Snapshot s) {
 		List<String> out = new ArrayList<>();
 		for (String tag : tags) {
@@ -298,14 +305,14 @@ public final class KingdomBoard implements TabExecutor {
 		return String.join(", ", out);
 	}
 
-	/** Names with the first `online` of them in bold, cut to fit a field. */
-	private static String nameList(List<String> names, int online) {
-		StringBuilder out = new StringBuilder();
+	/** The member count, then a name per line with the first `online` of them in bold, cut to fit a field. */
+	static String nameList(List<String> names, int online) {
+		StringBuilder out = new StringBuilder(Msg.plural(names.size(), "member") + (online > 0 ? " · " + online + " online" : "") + "\n");
 		for (int i = 0; i < names.size(); i++) {
 			String name = escape(names.get(i));
-			String piece = (i == 0 ? "" : ", ") + (i < online ? "**" + name + "**" : name);
-			String more = " …and " + (names.size() - i) + " more";
-			if (out.length() + piece.length() + more.length() > FIELD_LIMIT) return out + more;
+			String piece = "\n" + (i < online ? "**" + name + "**" : name);
+			String more = "\n…and " + (names.size() - i) + " more";
+			if (out.length() + piece.length() + more.length() > FIELD_LIMIT - GAP.length()) return out + more;
 			out.append(piece);
 		}
 		return out.toString();
@@ -314,7 +321,7 @@ public final class KingdomBoard implements TabExecutor {
 	private static Map<String, Object> field(String name, String value, boolean inline) {
 		Map<String, Object> f = new LinkedHashMap<>();
 		f.put("name", cut(name, 256));
-		f.put("value", cut(value.isBlank() ? "-" : value, FIELD_LIMIT));
+		f.put("value", cut(value.isBlank() ? "-" : value, FIELD_LIMIT - GAP.length()) + GAP);
 		f.put("inline", inline);
 		return f;
 	}
@@ -322,7 +329,7 @@ public final class KingdomBoard implements TabExecutor {
 	private static Map<String, Object> embed(String title, String description, int color, List<Map<String, Object>> fields, String footer) {
 		Map<String, Object> e = new LinkedHashMap<>();
 		e.put("title", cut(title, 256));
-		e.put("description", cut(description, 4000));
+		e.put("description", cut(description, 4000) + GAP);
 		e.put("color", color);
 		e.put("fields", fields);
 		e.put("footer", Map.of("text", footer == null ? "Last change" : footer));
