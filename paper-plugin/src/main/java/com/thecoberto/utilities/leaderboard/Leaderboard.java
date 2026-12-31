@@ -353,55 +353,44 @@ public final class Leaderboard implements TabExecutor, Listener {
 		long deaths = rows.stream().mapToLong(r -> r.v().deaths()).sum();
 		long kills = rows.stream().mapToLong(r -> r.v().kills()).sum();
 		double hours = rows.stream().mapToDouble(Row::hours).sum();
-		StringBuilder d = new StringBuilder();
+		// The title is a heading too, or the sections would be bigger than it.
+		StringBuilder d = new StringBuilder("# " + cut(settings.getString("title", "🏆 Kingdom Leaderboard"), 256) + "\n");
 		// One total per line, so nothing wraps on a phone.
 		d.append(Msg.plural(rows.size(), "player")).append(" ranked\n⏱️ ").append(MONEY.format(hours)).append(" hours played");
 		if (Money.available()) d.append("\n💰 $").append(MONEY.format(money)).append(" in the economy");
 		d.append("\n⚔️ ").append(MONEY.format(kills)).append(" PvP kills\n💀 ").append(MONEY.format(deaths)).append(" deaths");
 
-		List<Map<String, Object>> fields = fields(cats, tops);
+		d.append(sections(cats, tops));
 		Map<String, Object> e = new LinkedHashMap<>();
-		e.put("title", cut(settings.getString("title", "🏆 Kingdom Leaderboard"), 256));
 		e.put("description", cut(d.toString(), 4000) + "\n\u200b");
 		e.put("color", settings.getInt("color", 0xE67E22));
-		e.put("fields", fields);
 		e.put("footer", Map.of("text", "Updates every few minutes · Last change"));
 		return e;
 	}
 
 	/**
-	 * A field per category that has anyone in it, then one field with the best player of every job.
-	 * Phones stack the fields in one column, so a field per job made the message endless.
+	 * A section per category that has anyone in it, then one with the best player of every job. They are
+	 * headings in the description, since Discord can't make the names of embed fields any bigger.
 	 */
-	static List<Map<String, Object>> fields(List<Category> cats, Map<String, List<Row>> tops) {
-		List<Map<String, Object>> fields = new ArrayList<>();
-		StringBuilder jobs = new StringBuilder();
+	static String sections(List<Category> cats, Map<String, List<Row>> tops) {
+		StringBuilder out = new StringBuilder();
+		List<String> jobs = new ArrayList<>();
 		for (Category c : cats) {
 			List<Row> list = tops.get(c.key());
 			if (list.isEmpty()) continue;
 			if (c.key().startsWith("job-")) {
-				jobs.append(c.title().replace("🛠️ ", "")).append(" · **").append(escape(list.get(0).name())).append("** · ")
-						.append(c.shown().apply(list.get(0))).append("\n\n");
+				jobs.add(c.title().replace("🛠️ ", "") + " · **" + escape(list.get(0).name()) + "** · " + c.shown().apply(list.get(0)));
 				continue;
 			}
-			StringBuilder v = new StringBuilder();
+			List<String> lines = new ArrayList<>();
 			for (int i = 0; i < list.size(); i++) {
 				Row r = list.get(i);
-				v.append(MEDALS[i]).append(" **").append(escape(r.name())).append("** · ").append(c.shown().apply(r)).append("\n\n");
+				lines.add(MEDALS[i] + " **" + escape(r.name()) + "** · " + c.shown().apply(r));
 			}
-			fields.add(field(c.title(), v.toString(), true));
+			out.append("\n\n## ").append(c.title()).append('\n').append(String.join("\n\n", lines));
 		}
-		if (!jobs.isEmpty()) fields.add(field("🛠️ Best in each job", jobs.toString(), false));
-		return fields;
-	}
-
-	/** The zero-width space keeps an empty line under the field, which Discord would trim otherwise. */
-	private static Map<String, Object> field(String name, String value, boolean inline) {
-		Map<String, Object> f = new LinkedHashMap<>();
-		f.put("name", cut(name, 256));
-		f.put("value", cut(value.strip(), 1022) + "\n\u200b");
-		f.put("inline", inline);
-		return f;
+		if (!jobs.isEmpty()) out.append("\n\n## 🛠️ Best in each job\n").append(String.join("\n\n", jobs));
+		return out.toString();
 	}
 
 	private static String cut(String text, int max) {

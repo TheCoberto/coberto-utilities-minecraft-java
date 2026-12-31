@@ -8,9 +8,9 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class LeaderboardFieldsTest {
+class LeaderboardSectionsTest {
 	@Test
-	void jobsShareOneFieldAndEmptyCategoriesAreLeftOut() {
+	void jobsShareOneSectionAndEmptyCategoriesAreLeftOut() {
 		var a = new Leaderboard.Row(UUID.randomUUID(), "A_b", 5, new Leaderboard.Vanilla(0, 0, 0, 0, 0, 0), 0, 0, Map.of());
 		var b = new Leaderboard.Row(UUID.randomUUID(), "B", 3, new Leaderboard.Vanilla(0, 0, 0, 0, 0, 0), 0, 0, Map.of());
 		var cats = List.of(
@@ -20,12 +20,9 @@ class LeaderboardFieldsTest {
 				new Leaderboard.Category("job-digger", "🛠️ Digger", r -> 1, r -> "Level 2"),
 				new Leaderboard.Category("job-brewer", "🛠️ Brewer", r -> 0, r -> ""));
 
-		var fields = Leaderboard.fields(cats, Map.of("richest", List.of(a, b), "kills", List.of(),
-				"job-miner", List.of(a, b), "job-digger", List.of(b), "job-brewer", List.of()));
-
-		assertEquals(2, fields.size());
-		assertEquals("🥇 **A\\_b** · $1\n\n🥈 **B** · $1\n\u200b", fields.get(0).get("value"));
-		assertEquals("🛠️ Best in each job", fields.get(1).get("name"));
-		assertEquals("Miner · **A\\_b** · Level 5\n\nDigger · **B** · Level 2\n\u200b", fields.get(1).get("value"));
+		assertEquals("\n\n## 💰 Richest\n🥇 **A\\_b** · $1\n\n🥈 **B** · $1"
+				+ "\n\n## 🛠️ Best in each job\nMiner · **A\\_b** · Level 5\n\nDigger · **B** · Level 2",
+				Leaderboard.sections(cats, Map.of("richest", List.of(a, b), "kills", List.of(),
+						"job-miner", List.of(a, b), "job-digger", List.of(b), "job-brewer", List.of())));
 	}
 }
