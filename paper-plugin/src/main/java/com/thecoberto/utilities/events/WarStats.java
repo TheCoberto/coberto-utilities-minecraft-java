@@ -208,23 +208,22 @@ final class WarStats {
 	/** The records for the Discord Event History board (markdown). */
 	String discord(Function<String, String> factionName, int top) {
 		if (wars == 0) return "*No war has finished yet.*";
-		StringBuilder out = new StringBuilder("**Wars won:** ");
+		// One item per line, so nothing wraps on a phone.
+		StringBuilder out = new StringBuilder("**Wars won**");
+		for (String f : factionsByWins()) out.append('\n').append(factionName.apply(f)).append(": **").append(wins(f)).append("**");
 		int i = 0;
-		for (String f : factionsByWins()) out.append(i++ == 0 ? "" : " · ").append(factionName.apply(f)).append(" **").append(wins(f)).append("**");
-		out.append("\n**Most wars won:** ");
-		i = 0;
 		for (Map.Entry<String, Totals> e : mostWins(top)) {
-			out.append(i++ == 0 ? "" : " · ").append(i).append(". ").append(escape(e.getKey())).append(" (").append(e.getValue().wins).append(")");
+			if (i == 0) out.append("\n\n**Most wars won**");
+			out.append('\n').append(++i).append(". ").append(escape(e.getKey())).append(" (").append(e.getValue().wins).append(")");
 		}
-		if (i == 0) out.append("nobody yet");
-		out.append("\n**All-time leaders:**");
+		boolean heading = false;
 		for (int c = 0; c < 4; c++) {
-			out.append('\n').append(DISCORD_LABELS[c]).append(": ");
-			List<Map.Entry<String, Totals>> best = leaders(c, 3);
-			if (best.isEmpty()) out.append("nobody yet");
-			for (int k = 0; k < best.size(); k++) {
-				out.append(k == 0 ? "" : " · ").append(escape(best.get(k).getKey())).append(" (").append(amount(c, best.get(k).getValue().score[c])).append(")");
-			}
+			List<Map.Entry<String, Totals>> best = leaders(c, 1);
+			if (best.isEmpty()) continue;
+			if (!heading) out.append("\n\n**All-time leaders**");
+			heading = true;
+			out.append('\n').append(DISCORD_LABELS[c]).append(": ").append(escape(best.get(0).getKey()))
+					.append(" (").append(amount(c, best.get(0).getValue().score[c])).append(")");
 		}
 		return out.toString();
 	}

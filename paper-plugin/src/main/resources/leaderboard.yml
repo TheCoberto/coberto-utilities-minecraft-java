@@ -25,7 +25,7 @@ title: "🏆 Kingdom Leaderboard"
 color: 0xE67E22
 
 # How many players each category shows (1-10).
-top: 5
+top: 3
 
 # Players need at least this much playtime to be ranked (keeps out people who joined once).
 min-playtime-minutes: 30

@@ -58,10 +58,10 @@ public final class Leaderboard implements TabExecutor, Listener {
 	private static final String[] MEDALS = {"🥇", "🥈", "🥉", "4.", "5.", "6.", "7.", "8.", "9.", "10."};
 
 	/** Vanilla stats of one player. Distance in centimetres, playtime in ticks. */
-	private record Vanilla(int kills, int deaths, int mobKills, long playTicks, long distanceCm, int fish) {}
+	record Vanilla(int kills, int deaths, int mobKills, long playTicks, long distanceCm, int fish) {}
 
 	/** Everything a category can rank by. claimBlocks/claims are -1 without GriefPrevention. */
-	private record Row(UUID uuid, String name, double balance, Vanilla v, int claimBlocks, int claims,
+	record Row(UUID uuid, String name, double balance, Vanilla v, int claimBlocks, int claims,
 			Map<String, JobStanding> jobs) {
 		double kdr() { return v.deaths() == 0 ? v.kills() : (double) v.kills() / v.deaths(); }
 		double hours() { return v.playTicks() / 20.0 / 3600.0; }
@@ -80,7 +80,7 @@ public final class Leaderboard implements TabExecutor, Listener {
 	private record JobDefinition(String key, String name, Object handle) {}
 
 	/** A category: its key in leaderboard.yml, title, the value to rank by and how to show it. */
-	private record Category(String key, String title, ToDoubleFunction<Row> value, java.util.function.Function<Row, String> shown) {}
+	record Category(String key, String title, ToDoubleFunction<Row> value, java.util.function.Function<Row, String> shown) {}
 
 	private final JavaPlugin plugin;
 	private final File settingsFile, dataFile;
@@ -354,25 +354,12 @@ public final class Leaderboard implements TabExecutor, Listener {
 		long kills = rows.stream().mapToLong(r -> r.v().kills()).sum();
 		double hours = rows.stream().mapToDouble(Row::hours).sum();
 		StringBuilder d = new StringBuilder();
-		d.append(Msg.plural(rows.size(), "player")).append(" ranked · ⏱️ ").append(MONEY.format(hours)).append(" hours played");
+		// One total per line, so nothing wraps on a phone.
+		d.append(Msg.plural(rows.size(), "player")).append(" ranked\n⏱️ ").append(MONEY.format(hours)).append(" hours played");
 		if (Money.available()) d.append("\n💰 $").append(MONEY.format(money)).append(" in the economy");
-		d.append(" · ⚔️ ").append(MONEY.format(kills)).append(" PvP kills · 💀 ").append(MONEY.format(deaths)).append(" deaths");
-		if (cats.stream().anyMatch(c -> c.key().startsWith("job-"))) d.append("\n🛠️ Job levels · XP progress breaks ties");
+		d.append("\n⚔️ ").append(MONEY.format(kills)).append(" PvP kills\n💀 ").append(MONEY.format(deaths)).append(" deaths");
 
-		List<Map<String, Object>> fields = new ArrayList<>();
-		for (Category c : cats) {
-			List<Row> list = tops.get(c.key());
-			StringBuilder v = new StringBuilder();
-			for (int i = 0; i < list.size(); i++) {
-				Row r = list.get(i);
-				v.append(MEDALS[i]).append(" **").append(escape(r.name())).append("** · ").append(c.shown().apply(r)).append('\n');
-			}
-			Map<String, Object> f = new LinkedHashMap<>();
-			f.put("name", cut(c.title(), 256));
-			f.put("value", list.isEmpty() ? "*Nobody yet*" : cut(v.toString().strip(), 1024));
-			f.put("inline", true);
-			fields.add(f);
-		}
+		List<Map<String, Object>> fields = fields(cats, tops);
 		Map<String, Object> e = new LinkedHashMap<>();
 		e.put("title", cut(settings.getString("title", "🏆 Kingdom Leaderboard"), 256));
 		e.put("description", cut(d.toString(), 4000));
@@ -380,6 +367,40 @@ public final class Leaderboard implements TabExecutor, Listener {
 		e.put("fields", fields);
 		e.put("footer", Map.of("text", "Updates every few minutes · Last change"));
 		return e;
+	}
+
+	/**
+	 * A field per category that has anyone in it, then one field with the best player of every job.
+	 * Phones stack the fields in one column, so a field per job made the message endless.
+	 */
+	static List<Map<String, Object>> fields(List<Category> cats, Map<String, List<Row>> tops) {
+		List<Map<String, Object>> fields = new ArrayList<>();
+		StringBuilder jobs = new StringBuilder();
+		for (Category c : cats) {
+			List<Row> list = tops.get(c.key());
+			if (list.isEmpty()) continue;
+			if (c.key().startsWith("job-")) {
+				jobs.append(c.title().replace("🛠️ ", "")).append(" · **").append(escape(list.get(0).name())).append("** · ")
+						.append(c.shown().apply(list.get(0))).append('\n');
+				continue;
+			}
+			StringBuilder v = new StringBuilder();
+			for (int i = 0; i < list.size(); i++) {
+				Row r = list.get(i);
+				v.append(MEDALS[i]).append(" **").append(escape(r.name())).append("** · ").append(c.shown().apply(r)).append('\n');
+			}
+			fields.add(field(c.title(), v.toString(), true));
+		}
+		if (!jobs.isEmpty()) fields.add(field("🛠️ Best in each job", jobs.toString(), false));
+		return fields;
+	}
+
+	private static Map<String, Object> field(String name, String value, boolean inline) {
+		Map<String, Object> f = new LinkedHashMap<>();
+		f.put("name", cut(name, 256));
+		f.put("value", cut(value.strip(), 1024));
+		f.put("inline", inline);
+		return f;
 	}
 
 	private static String cut(String text, int max) {

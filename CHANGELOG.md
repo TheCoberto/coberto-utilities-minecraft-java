@@ -2,6 +2,12 @@
 
 Fabric mod versions (0.x) and the Paper plugin (`paper-plugin/`, "Paper x.y") are listed together, newest first.
 
+## Paper 1.43.2
+- **Event History board: easier to read on a phone.** Each event has its result on its own line and a gap before the next one; events nobody scored in are one small line. A player who took several stars is named once (×2). It shows the last 6 events.
+- Faction War records: one item per line, with the top 3 for wars won and only the leader of each category.
+- Leaderboard: the jobs share one "Best in each job" section with the #1 of each, instead of a section per job. Categories with nobody in them are left out, and the totals are one per line. New installs show the top 3 (`top` in leaderboard.yml).
+- Market Board: shorter lines, lists with nothing in them are left out, and an empty stall is one small line. New installs list 5 price moves (`price-moves` in market-board.yml).
+
 ## Paper 1.43.1
 - **Face Moon: the watch link only shows the face.** Having the web map open through the watch link no longer starts a mood; those are for real face nights and `/facemoon mood`. If a real face night or a chosen mood starts while the map is open, closing the map doesn't end it.
 - Fixed: after a restart, a face brought out by the watch link stayed until sunrise even with the map closed.
