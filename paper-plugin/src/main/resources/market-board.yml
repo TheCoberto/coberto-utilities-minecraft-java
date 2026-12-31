@@ -55,7 +55,7 @@ blackjack:
 # Skript stall scanner, stall_listings.sk).
 show-stalls: true
 show-price-moves: true
-price-moves: 8
+price-moves: 5
 # Smaller moves than this aren't listed.
 price-move-threshold-percent: 2
 

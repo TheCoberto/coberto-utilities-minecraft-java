@@ -285,12 +285,13 @@ public final class MarketBoard implements TabExecutor {
 		int top = Math.max(1, Math.min(10, settings.getInt("top-items", 5)));
 		String description = stats.trades == 0
 				? "No trades yet today. Open the shop with `/shop`."
-				: "**Today:** " + Msg.plural(stats.trades, "trade") + " · players spent **$" + MONEY.format(stats.spent)
-						+ "** and earned **$" + MONEY.format(stats.earned) + "**";
+				: "**Today:** " + Msg.plural(stats.trades, "trade") + "\n🛒 Players spent **$" + MONEY.format(stats.spent)
+						+ "**\n💰 Players earned **$" + MONEY.format(stats.earned) + "**";
 
 		List<Map<String, Object>> fields = new ArrayList<>();
-		fields.add(field("🔥 Most bought today", tallyList(MarketStats.top(stats.bought, top)), true));
-		fields.add(field("💸 Most sold today", tallyList(MarketStats.top(stats.sold, top)), true));
+		// Lists with nothing in them are left out, to keep the board short on a phone.
+		if (!stats.bought.isEmpty()) fields.add(field("🔥 Most bought today", tallyList(MarketStats.top(stats.bought, top)), true));
+		if (!stats.sold.isEmpty()) fields.add(field("💸 Most sold today", tallyList(MarketStats.top(stats.sold, top)), true));
 		if (settings.getBoolean("show-top-traders", true)) {
 			StringBuilder t = new StringBuilder();
 			int rank = 1;
@@ -299,7 +300,7 @@ public final class MarketBoard implements TabExecutor {
 						.append(escape(e.getKey())).append(" · $").append(MONEY.format(e.getValue())).append('\n');
 				rank++;
 			}
-			fields.add(field("🏆 Top traders today", t.isEmpty() ? "*Nobody yet*" : t.toString(), false));
+			if (!t.isEmpty()) fields.add(field("🏆 Top traders today", t.toString(), false));
 		}
 
 		if (settings.getBoolean("show-spending", true) && Spending.get() != null) {
@@ -314,10 +315,8 @@ public final class MarketBoard implements TabExecutor {
 			int moves = Math.max(1, Math.min(15, settings.getInt("price-moves", 8)));
 			List<String[]> down = new ArrayList<>(), up = new ArrayList<>();
 			priceMoves(down, up);
-			fields.add(field("📉 Prices down", moveList(down, moves, "*Everything is at its normal price*",
-					"Sold a lot lately: cheaper to buy, and sells for less"), true));
-			fields.add(field("📈 Prices up", moveList(up, moves, "*Nothing is in short supply*",
-					"Bought a lot lately: pricier to buy, and sells for more"), true));
+			if (!down.isEmpty()) fields.add(field("📉 Prices down", moveList(down, moves, "Cheaper to buy, sells for less"), true));
+			if (!up.isEmpty()) fields.add(field("📈 Prices up", moveList(up, moves, "Pricier to buy, sells for more"), true));
 		}
 
 		Map<String, Object> e = new LinkedHashMap<>();
@@ -341,6 +340,11 @@ public final class MarketBoard implements TabExecutor {
 		org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
 		org.bukkit.configuration.ConfigurationSection stalls = y.getConfigurationSection("stalls");
 		if (stalls == null || stalls.getKeys(false).isEmpty()) return none;
+		return stalls(stalls);
+	}
+
+	/** Each stall with its goods, a blank line between; an empty stall is one small line. */
+	static String stalls(org.bukkit.configuration.ConfigurationSection stalls) {
 		StringBuilder b = new StringBuilder();
 		List<String> keys = new ArrayList<>(stalls.getKeys(false));
 		keys.sort(java.util.Comparator.comparingInt(k -> {
@@ -349,13 +353,11 @@ public final class MarketBoard implements TabExecutor {
 		for (String k : keys) {
 			String owner = stalls.getString(k + ".owner", "?");
 			List<String> listings = stalls.getStringList(k + ".listings");
-			String head = "**Stall " + k + "** · " + escape(owner) + "\n";
+			String head = listings.isEmpty() ? "-# Stall " + k + " · " + escape(owner) + " · nothing for sale\n"
+					: "**Stall " + k + "** · " + escape(owner) + "\n";
 			if (b.length() + head.length() > 980) break;
 			b.append(head);
-			if (listings.isEmpty()) {
-				b.append("  *Nothing for sale yet*\n");
-				continue;
-			}
+			if (listings.isEmpty()) continue;
 			int shown = 0;
 			for (String l : listings) {
 				String line = "  " + escape(l) + "\n";
@@ -366,6 +368,7 @@ public final class MarketBoard implements TabExecutor {
 				b.append(line);
 				shown++;
 			}
+			b.append('\n');
 		}
 		if (b.length() + 60 < 1024) b.append("-# No fees at stalls. Free stalls: `/stall claim`");
 		return b.toString();
@@ -376,10 +379,10 @@ public final class MarketBoard implements TabExecutor {
 		String value = "🍺 Drinks · $" + MONEY.format(drinks.money) + " (" + drinks.count + ")\n"
 				+ "🎵 Songs · $" + MONEY.format(music.money) + " (" + music.count + ")";
 		Spending.Tally slots = day.kind(Spending.SLOTS);
-		if (slots.count > 0) value += "\n🎰 Slots · " + Msg.plural(slots.count, "spin") + " · $"
+		if (slots.count > 0) value += "\n🎰 Slots · " + Msg.plural(slots.count, "spin") + "\n-# $"
 				+ MONEY.format(slots.money) + " bet · $" + MONEY.format(slots.won) + " paid out";
 		Spending.Tally blackjack = day.kind(Spending.BLACKJACK);
-		value += "\n🃏 Blackjack · " + Msg.plural(blackjack.count, "hand") + " · $"
+		value += "\n🃏 Blackjack · " + Msg.plural(blackjack.count, "hand") + "\n-# $"
 				+ MONEY.format(blackjack.money) + " bet · $" + MONEY.format(blackjack.won) + " paid out";
 		List<Map.Entry<String, Spending.Tally>> topSpender = Spending.top(day.players, 1);
 		if (!topSpender.isEmpty()) value += "\n👑 Top spender: " + escape(topSpender.get(0).getKey())
@@ -410,16 +413,14 @@ public final class MarketBoard implements TabExecutor {
 		up.sort(biggest);
 	}
 
-	private static String moveList(List<String[]> moves, int max, String none, String hint) {
-		if (moves.isEmpty()) return none;
-		StringBuilder out = new StringBuilder("*" + hint + "*\n");
+	private static String moveList(List<String[]> moves, int max, String hint) {
+		StringBuilder out = new StringBuilder("-# " + hint + "\n");
 		for (int i = 0; i < Math.min(max, moves.size()); i++) out.append(moves.get(i)[1]).append('\n');
 		if (moves.size() > max) out.append("…and ").append(moves.size() - max).append(" more");
 		return out.toString();
 	}
 
 	private static String tallyList(List<Map.Entry<String, MarketStats.Tally>> list) {
-		if (list.isEmpty()) return "*Nothing yet*";
 		StringBuilder out = new StringBuilder();
 		for (Map.Entry<String, MarketStats.Tally> e : list) {
 			out.append(escape(e.getKey())).append(" ×").append(e.getValue().amount)

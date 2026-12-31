@@ -266,10 +266,10 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		List<String> history = data.getStringList("history");
 		// One message, several embeds: the history, the war records, then one per upcoming event.
 		List<Map<String, Object>> embeds = new ArrayList<>();
-		embeds.add(boardEmbed("🏆 Event History", history.isEmpty() ? "*No events yet.*" : String.join("\n", history), 0xF1C40F));
+		embeds.add(boardEmbed("🏆 Event History", HistoryBoard.discord(history, 6), 0xF1C40F));
 		if (records.wars() > 0) {
 			embeds.add(boardEmbed("⚔️ Faction War records (" + records.wars() + (records.wars() == 1 ? " war)" : " wars)"),
-					records.discord(WeeklyEvent::factionName, 5), 0xC0392B));
+					records.discord(WeeklyEvent::factionName, 3), 0xC0392B));
 		}
 		// Each event's status starts with an unindented line; indented lines after it belong to it.
 		String title = null;
