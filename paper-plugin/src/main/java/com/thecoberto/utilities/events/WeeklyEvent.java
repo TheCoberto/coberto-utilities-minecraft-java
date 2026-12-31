@@ -275,7 +275,9 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 		String title = null;
 		StringBuilder detail = new StringBuilder();
 		List<String[]> upcoming = new ArrayList<>();
-		for (String line : allStatus(false)) {
+		String[] battle = war.board();   // the war has its own layout here
+		if (battle != null) upcoming.add(battle);
+		for (String line : otherStatus(false)) {
 			if (!line.startsWith(" ") || title == null) {
 				if (title != null) upcoming.add(new String[] {title, detail.toString().trim()});
 				title = line.trim();
@@ -493,7 +495,15 @@ public final class WeeklyEvent implements TabExecutor, Listener, Host {
 
 	private List<String> allStatus(boolean includeOff) {
 		List<String> lines = new ArrayList<>();
-		for (List<String> part : List.of(war.status(), crates.status(), tournament.status(), race.status())) {
+		for (String line : war.status()) if (includeOff || !line.endsWith(": off")) lines.add(line);
+		lines.addAll(otherStatus(includeOff));
+		return lines;
+	}
+
+	/** Every event but the Faction War. */
+	private List<String> otherStatus(boolean includeOff) {
+		List<String> lines = new ArrayList<>();
+		for (List<String> part : List.of(crates.status(), tournament.status(), race.status())) {
 			for (String line : part) if (includeOff || !line.endsWith(": off")) lines.add(line);
 		}
 		lines.addAll(OtherEvents.status(settings, Instant.now().getEpochSecond(), zone()));   // events run elsewhere
